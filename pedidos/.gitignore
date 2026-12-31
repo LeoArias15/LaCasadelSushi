@@ -1,4 +1,5 @@
 node_modules
 dist
+public/tv/tv.js
 .env
 .env.local

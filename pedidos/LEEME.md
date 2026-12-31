@@ -29,6 +29,10 @@ Sube la carpeta a un repo, impórtala en Vercel (detecta Vite solo) y agrega `VI
 
 En el celular: menú del navegador > **Agregar a pantalla de inicio**. La app necesita internet para abrir.
 
+## Vista para la tele
+
+`/tv` muestra los pedidos por entregar en cuadros, por hora de entrega. La primera vez pide el código de la cocina. Está hecha en ES5 (`src/tv/tv.ts`, `public/tv.html`) porque la LG con webOS 3 trae Chrome 38, donde la app normal no abre. `vercel.json` pasa `/sb` a Supabase: si cambias de proyecto, cambia ahí la dirección.
+
 ## Cómo hace las cuentas
 
 - **Combinado:** medio rollo de cada tipo. **Charola:** 1 California, 1 Empanizado, 1 Philadelphia y 1 de Frutas.

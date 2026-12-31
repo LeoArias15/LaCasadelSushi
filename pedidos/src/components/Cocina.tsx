@@ -1,8 +1,9 @@
-import { Copy, Minus, MonitorSmartphone, Plus } from "lucide-react"
+import { Copy, Minus, MonitorSmartphone, Plus, Tv } from "lucide-react"
 import { motion } from "motion/react"
 import { NumberTicker } from "@/components/magicui/number-ticker"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { clave, sb } from "@/lib/datos"
 import { usePantallaEncendida } from "@/lib/pantalla"
 import { BASES, medios, MENU, PROTEINAS, TIPOS, type Base, type Cuentas, type Falta, type porBase, type Proteina, type Receta, type Tipo } from "@/lib/negocio"
 import { Rollo, Titulo } from "./Rollo"
@@ -139,6 +140,7 @@ export function Cocina({ c, base, guar, cambios, carga, receta, tipo, elegir, co
         {c.tandas > 0 && <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{mezcla.map(([n, t]) => <li key={t} className="text-sm leading-tight"><b className="block text-2xl">{n}</b>{t}</li>)}</ul>}
         <Contador titulo="Salsa hecha, en tandas" ayuda="Baja sola al entregar" valor={String(Math.round((c.salsaAlcanza / c.rinde) * 10) / 10)} sufijo="media tanda" menos={() => contar("salsa", -0.5 * c.rinde)} mas={() => contar("salsa", 0.5 * c.rinde)} listo={listo} />
       </div>
+      {sb && <Button asChild variant="outline" className="mt-3.5 w-full"><a href={`/tv#k=${encodeURIComponent(clave)}`} target="_blank" rel="noreferrer"><Tv /> Abrir vista para la tele</a></Button>}
       {pantalla.disponible && <Button variant={pantalla.encendida ? "default" : "outline"} className="mt-3.5 w-full" aria-pressed={pantalla.encendida} onClick={pantalla.alternar}><MonitorSmartphone /> {pantalla.encendida ? "La pantalla no se apagará" : "Mantener pantalla encendida"}</Button>}
     </section>
   )

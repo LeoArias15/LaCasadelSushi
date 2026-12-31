@@ -72,7 +72,7 @@ export const precioDe = (id: string, a: Ajustes) => a.precios[id] ?? POR_ID[id]?
 export const llevaProteina = (p?: Producto) => !!p?.rollos || p?.id === "gohan"
 const plano = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 const APODOS: Record<Tipo, RegExp> = { C: /california/, E: /empanizad/, P: /philadelphia|filadelfia/, F: /fruta/, M: /rollo de camaron/ }
-const nombradas = (nota: string) => PROTS.filter((k) => new RegExp(`(?<!sin )${k}`).test(plano(nota)))
+const nombradas = (nota: string) => PROTS.filter((k) => plano(nota).split("sin " + k).join("").includes(k))
 
 /** Una proteina, o dos si va mitad y mitad. Todo es de camaron salvo que se elija otra o lo diga la nota del articulo. */
 export function proteinas(l: Linea, j: number): Proteina[] {
