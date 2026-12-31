@@ -16,10 +16,10 @@ Abre `http://localhost:5173`. Así, sin configurar nada, los pedidos se guardan 
 ## Compartir los pedidos entre celulares (Supabase)
 
 1. En Supabase abre **SQL Editor**, pega todo `supabase/esquema.sql` y dale **Run**. Crea tablas nuevas que empiezan con `cocina_`; no toca las de la app anterior.
-2. En **Authentication > Users > Add user** crea la cuenta que van a usar en la cocina y marca **Auto Confirm User**.
-3. Quita los guiones a las últimas líneas de `esquema.sql`, pon ese correo y corre solo esa parte. Sin este paso la cuenta entra pero no ve pedidos.
+2. Quita los guiones a las últimas líneas de `esquema.sql`, pon una clave larga y al azar (solo letras y números) y corre esa parte.
+3. El enlace de la cocina es `https://tu-pagina/#k=TU-CLAVE`. Se abre una vez en cada celular. Quien lo tenga puede ver y cambiar pedidos: compártelo solo con la cocina. Si se filtra, repite el paso 2 con otra clave.
 4. Copia `.env.example` como `.env` y llena la URL y la llave **anon / publishable** (Settings > API). Nunca pongas la `service_role`.
-5. Reinicia `npm run dev` y entra con la cuenta.
+5. Reinicia `npm run dev` y abre el enlace.
 
 Los pedidos que hayas capturado antes de conectar Supabase no se pasan solos. Conéctalo antes de empezar.
 

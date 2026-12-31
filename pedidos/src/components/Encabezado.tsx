@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, LogOut, Moon, Plus, Sun } from "lucide-react"
+import { ChevronLeft, ChevronRight, Share2, Moon, Plus, Sun } from "lucide-react"
 import { motion } from "motion/react"
 import { useState } from "react"
 import { NumberTicker } from "@/components/magicui/number-ticker"
@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input"
 import { diaLargo, mueveDia, pesosEnteros } from "@/lib/negocio"
 
 interface Props {
-  dia: string; irA: (d: string) => void; nuevo: () => void; listo: boolean; salir?: () => void
+  dia: string; irA: (d: string) => void; nuevo: () => void; listo: boolean; compartir?: () => void
   porEntregar: number; entregados: number; venta: number; porCobrar: number
 }
 const enNegro = "border-white/35 bg-transparent text-white shadow-none hover:bg-white/15 hover:text-white dark:border-white/35 dark:bg-transparent"
 
-export function Encabezado({ dia, irA, nuevo, listo, salir, ...n }: Props) {
+export function Encabezado({ dia, irA, nuevo, listo, compartir, ...n }: Props) {
   const [tema, setTema] = useState(document.documentElement.dataset.tema)
   const cambiaTema = () => {
     const n = tema === "claro" ? "oscuro" : "claro"
@@ -38,7 +38,7 @@ export function Encabezado({ dia, irA, nuevo, listo, salir, ...n }: Props) {
         <Button variant="outline" size="icon" className={enNegro} aria-label="Día siguiente" onClick={() => irA(mueveDia(dia, 1))}><ChevronRight /></Button>
         <Button className="hidden md:inline-flex" onClick={nuevo} disabled={!listo}><Plus className="size-5" /> Nuevo pedido</Button>
         <Button variant="outline" size="icon" className={enNegro + " md:ml-auto"} aria-label={tema === "claro" ? "Usar modo oscuro" : "Usar modo claro"} onClick={cambiaTema}>{tema === "claro" ? <Moon /> : <Sun />}</Button>
-        {salir && <Button variant="outline" size="icon" className={enNegro} aria-label="Cerrar sesión" onClick={salir}><LogOut /></Button>}
+        {compartir && <Button variant="outline" size="icon" className={enNegro} aria-label="Copiar enlace para otro celular" onClick={compartir}><Share2 /></Button>}
       </div>
       <dl className="mx-auto grid max-w-[1240px] grid-cols-4 gap-2 border-t border-white/20 px-4 py-3 md:px-9">
         {cifras.map(([v, t, f]) => (

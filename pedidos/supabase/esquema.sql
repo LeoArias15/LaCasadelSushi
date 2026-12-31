@@ -2,9 +2,6 @@
 -- Supabase > SQL Editor > pegar todo > Run. Se puede correr mas de una vez.
 -- Usa tablas nuevas con prefijo cocina_, no toca las de la app anterior.
 
-create table if not exists public.cocina_equipo (
-  user_id uuid primary key references auth.users(id) on delete cascade
-);
 create table if not exists public.cocina_pedidos (
   id text primary key,
   nombre text not null check (char_length(nombre) between 1 and 80),
@@ -41,30 +38,34 @@ create table if not exists public.cocina_ajustes (
   receta jsonb not null default '{}'::jsonb
 );
 
--- Solo el equipo ve y cambia pedidos. Los clientes registrados en la app anterior NO tienen acceso.
+-- Se entra con la clave de la cocina, que llega en el encabezado x-cocina. Aqui solo se guarda su huella.
+create table if not exists public.cocina_clave (
+  id int primary key default 1 check (id = 1),
+  huella text not null
+);
 create or replace function public.es_cocina() returns boolean
 language sql stable security definer set search_path = '' as
-$$ select exists (select 1 from public.cocina_equipo where user_id = (select auth.uid())) $$;
-revoke all on function public.es_cocina() from public, anon;
-grant execute on function public.es_cocina() to authenticated;
+$$ select exists (
+  select 1 from public.cocina_clave
+  where huella = encode(sha256(convert_to(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-cocina', ''), 'UTF8')), 'hex')
+) $$;
+revoke all on function public.es_cocina() from public;
+grant execute on function public.es_cocina() to anon, authenticated;
 
-alter table public.cocina_equipo enable row level security; -- sin politicas: solo se edita desde aqui
-revoke all on public.cocina_equipo from anon, authenticated;
+alter table public.cocina_clave enable row level security; -- sin politicas: solo se edita desde aqui
+revoke all on public.cocina_clave from anon, authenticated;
 do $$
 declare t text;
 begin
   foreach t in array array['cocina_pedidos','cocina_hechos','cocina_existencias','cocina_ajustes'] loop
     execute format('alter table public.%I enable row level security', t);
-    execute format('revoke all on public.%I from anon', t);
-    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to anon, authenticated', t);
     execute format('drop policy if exists equipo on public.%I', t);
-    execute format('create policy equipo on public.%I for all to authenticated using ((select public.es_cocina())) with check ((select public.es_cocina()))', t);
-    if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename=t) then
-      execute format('alter publication supabase_realtime add table public.%I', t);
-    end if;
+    execute format('create policy equipo on public.%I for all to anon, authenticated using ((select public.es_cocina())) with check ((select public.es_cocina()))', t);
   end loop;
 end $$;
 
--- DESPUES de crear el usuario en Authentication > Users, cambia el correo, quita los guiones y corre:
--- insert into public.cocina_equipo (user_id)
---   select id from auth.users where email = 'correo@ejemplo.com' on conflict do nothing;
+-- Pon o cambia la clave: usa una larga y al azar, solo letras y numeros. Quita los guiones y corre:
+-- insert into public.cocina_clave (id, huella) values (1, encode(sha256(convert_to('TU-CLAVE','UTF8')),'hex'))
+--   on conflict (id) do update set huella = excluded.huella;

@@ -1,9 +1,8 @@
-import type { Session } from "@supabase/supabase-js"
 import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { sb } from "@/lib/datos"
+import { clave, sb, usarClave } from "@/lib/datos"
 
 function Marco({ children }: { children: ReactNode }) {
   return (
@@ -15,52 +14,35 @@ function Marco({ children }: { children: ReactNode }) {
   )
 }
 
-/** Con Supabase pide iniciar sesion y revisa que la cuenta sea del equipo. Sin configurar, deja pasar. */
-export function Acceso({ children }: { children: (salir?: () => void) => ReactNode }) {
-  const [sesion, setSesion] = useState<Session | null | undefined>(sb ? undefined : null)
-  const [equipo, setEquipo] = useState<boolean | "error" | null>(null)
-  const [error, setError] = useState("")
-  const [ocupado, setOcupado] = useState(false)
-  const [intento, setIntento] = useState(0)
-  const quien = sesion?.user.id
+/** Con Supabase pide la clave de la cocina una sola vez por dispositivo. Sin configurar, deja pasar. */
+export function Acceso({ children }: { children: ReactNode }) {
+  const [estado, setEstado] = useState<"revisando" | "si" | "no" | "error">(!sb ? "si" : clave ? "revisando" : "no")
+  const [texto, setTexto] = useState("")
 
-  useEffect(() => sb?.auth.onAuthStateChange((_e, s) => setSesion(s)).data.subscription.unsubscribe, [])
   useEffect(() => {
-    if (!sb || !quien) return setEquipo(null)
+    // Abrir otro enlace en la misma pestana solo cambia el #
+    const h = () => { if (location.hash.includes("k=")) location.reload() }
+    addEventListener("hashchange", h)
+    return () => removeEventListener("hashchange", h)
+  }, [])
+  useEffect(() => {
+    if (!sb || estado !== "revisando") return
     let vivo = true
-    void sb.rpc("es_cocina").then(({ data, error }) => { if (vivo) setEquipo(error ? "error" : !!data) })
+    void sb.rpc("es_cocina").then(({ data, error }) => { if (vivo) setEstado(error ? "error" : data ? "si" : "no") })
     return () => { vivo = false }
-  }, [quien, intento])
+  }, [estado])
 
-  if (!sb) return children()
-  const salir = () => void sb!.auth.signOut()
-
-  async function entrar(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    setOcupado(true); setError("")
-    const { error } = await sb!.auth.signInWithPassword({ email: String(f.get("correo")).trim(), password: String(f.get("clave")) })
-    setOcupado(false)
-    if (error) setError(error.code === "invalid_credentials" ? "El correo o la contraseña no coinciden." : "No se pudo entrar. Revisa tu internet e intenta otra vez.")
-  }
-
-  if (sesion === undefined || (sesion && equipo === null)) return <Marco><p role="status">Entrando…</p></Marco>
-  if (!sesion) return (
+  if (estado === "si") return children
+  if (estado === "revisando") return <Marco><p role="status">Entrando…</p></Marco>
+  if (estado === "error") return <Marco><p role="alert">No se pudo conectar. Revisa tu internet.</p><Button onClick={() => setEstado("revisando")}>Intentar otra vez</Button></Marco>
+  function entrar(e: FormEvent) { e.preventDefault(); if (texto.trim()) usarClave(texto) }
+  return (
     <Marco>
+      <p>{clave ? "Ese código no es válido. Pide el enlace otra vez." : "Abre el enlace de la cocina o pega aquí el código. Solo se pide una vez en cada celular."}</p>
       <form onSubmit={entrar} className="grid gap-4">
-        <div className="grid gap-1.5"><Label htmlFor="correo">Correo</Label><Input id="correo" name="correo" type="email" autoComplete="username" required /></div>
-        <div className="grid gap-1.5"><Label htmlFor="clave">Contraseña</Label><Input id="clave" name="clave" type="password" autoComplete="current-password" required /></div>
-        {error && <p role="alert" className="font-bold text-destructive">{error}</p>}
-        <Button type="submit" disabled={ocupado}>{ocupado ? "Entrando…" : "Entrar"}</Button>
+        <div className="grid gap-1.5"><Label htmlFor="codigo">Código o enlace</Label><Input id="codigo" autoComplete="off" autoCapitalize="none" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} /></div>
+        <Button type="submit">Entrar</Button>
       </form>
     </Marco>
   )
-  if (equipo !== true) return (
-    <Marco>
-      <p>{equipo === "error" ? "No se pudo revisar tu acceso. Revisa tu internet y que ya hayas corrido supabase/esquema.sql." : "Esta cuenta todavía no es del equipo. Agrégala a cocina_equipo con la última parte de supabase/esquema.sql."}</p>
-      <Button onClick={() => { setEquipo(null); setIntento((n) => n + 1) }}>Intentar otra vez</Button>
-      <Button variant="outline" onClick={salir}>Usar otra cuenta</Button>
-    </Marco>
-  )
-  return children(salir)
 }

@@ -1,5 +1,5 @@
 // Donde se guardan los pedidos. Con Supabase se comparten en vivo; sin configurar, viven en este navegador.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js"
 import { AJUSTES, RECETA, type Ajustes, type Conteo, type Existencias, type Pedido } from "./negocio"
 
 export interface Datos { pedidos: Pedido[]; existencias: Record<string, Existencias>; ajustes: Ajustes }
@@ -19,7 +19,24 @@ export interface Almacen {
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const llave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
-export const sb: SupabaseClient | null = url && llave ? createClient(url, llave) : null
+
+const GUARDADA = "casa-del-sushi-clave"
+/** La clave llega en el enlace (#k=...) y se recuerda en el dispositivo. La base la revisa en cada consulta. */
+function leerClave() {
+  const k = new URLSearchParams(location.hash.slice(1)).get("k")?.trim()
+  try { if (k) localStorage.setItem(GUARDADA, k); return k || localStorage.getItem(GUARDADA) || "" } catch { return k || "" }
+}
+export const clave = leerClave()
+export const enlace = `${location.origin}/#k=${encodeURIComponent(clave)}`
+/** Acepta el codigo solo o el enlace completo. */
+export function usarClave(texto: string) {
+  const k = texto.includes("k=") ? new URLSearchParams(texto.slice(texto.indexOf("k="))).get("k") ?? "" : texto.trim()
+  location.hash = "k=" + encodeURIComponent(k.trim())
+  location.reload()
+}
+export const sb: SupabaseClient | null = url && llave
+  ? createClient(url, llave, { global: { headers: { "x-cocina": encodeURIComponent(clave) } }, auth: { persistSession: false, autoRefreshToken: false } })
+  : null
 
 const LLAVE = "casa-del-sushi-pedidos"
 function local(): Almacen {
@@ -39,7 +56,13 @@ function local(): Almacen {
 }
 
 function enLinea(db: SupabaseClient): Almacen {
-  const ok = async (q: PromiseLike<{ error: unknown }>) => { const { error } = await q; if (error) throw error }
+  let canal: RealtimeChannel | undefined
+  const ok = async (q: PromiseLike<{ error: unknown }>) => {
+    const { error } = await q
+    if (error) throw error
+    // Solo avisa "algo cambio", sin datos; cada celular vuelve a leer
+    if (canal?.state === "joined") void canal.send({ type: "broadcast", event: "cambio", payload: {} })
+  }
   // Sin "hechos" (vive en su propia tabla) ni "id"
   const fila = (c: Partial<Pedido>) => { const { hechos: _h, id: _i, ...r } = c; return r }
   return {
@@ -66,15 +89,14 @@ function enLinea(db: SupabaseClient): Almacen {
       let t: ReturnType<typeof setTimeout>
       const pronto = () => { clearTimeout(t); t = setTimeout(f, 120) }
       const visible = () => { if (!document.hidden) pronto() }
-      const canal = db.channel("cocina")
-      for (const table of ["cocina_pedidos", "cocina_hechos", "cocina_existencias", "cocina_ajustes"])
-        canal.on("postgres_changes", { event: "*", schema: "public", table }, pronto)
-      canal.subscribe((s) => { if (s === "SUBSCRIBED") pronto() })
-      // Los celulares cortan la conexion al bloquearse: se vuelve a leer al regresar y cada 20 s
-      const cada = setInterval(visible, 20000)
+      const c = db.channel(`cocina-${clave}`).on("broadcast", { event: "cambio" }, pronto)
+      c.subscribe((s) => { if (s === "SUBSCRIBED") pronto() })
+      canal = c
+      // Los celulares cortan la conexion al bloquearse: se vuelve a leer al regresar y cada 10 s
+      const cada = setInterval(visible, 10000)
       document.addEventListener("visibilitychange", visible)
       addEventListener("online", pronto)
-      return () => { clearTimeout(t); clearInterval(cada); document.removeEventListener("visibilitychange", visible); removeEventListener("online", pronto); void db.removeChannel(canal) }
+      return () => { clearTimeout(t); clearInterval(cada); document.removeEventListener("visibilitychange", visible); removeEventListener("online", pronto); void db.removeChannel(c) }
     },
     crear: (p) => ok(db.from("cocina_pedidos").upsert({ id: p.id, ...fila(p) })),
     cambiar: (id, c) => ok(db.from("cocina_pedidos").update(fila(c)).eq("id", id).select("id").single()),

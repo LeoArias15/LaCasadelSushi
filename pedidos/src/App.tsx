@@ -9,7 +9,7 @@ import { Encabezado } from "@/components/Encabezado"
 import { Formulario } from "@/components/Formulario"
 import { Pedidos, type Filtro } from "@/components/Pedidos"
 import { Precios } from "@/components/Precios"
-import { almacen, type Datos } from "@/lib/datos"
+import { almacen, enlace, sb, type Datos } from "@/lib/datos"
 import { calcula, cargaPorHora, diaInicial, nuevoId, resumenTexto, totalDe, type Ajustes, type Pedido, type Tipo } from "@/lib/negocio"
 import { borrador, useAhora } from "@/lib/pantalla"
 import { useDatos } from "@/lib/useDatos"
@@ -19,7 +19,7 @@ type Vista = "pedidos" | "cocina" | "corte" | "precios"
 const NAV: [Vista, string, typeof Tag, string][] = [["pedidos", "Pedidos", ClipboardList, ""], ["cocina", "Por hacer", ChefHat, "lg:hidden"], ["corte", "Corte", Wallet, "max-md:col-start-4"], ["precios", "Precios", Tag, "max-md:col-start-5"]]
 const cambiaPedido = (id: string, c: Partial<Pedido>) => (d: Datos): Datos => ({ ...d, pedidos: d.pedidos.map((o) => (o.id === id ? { ...o, ...c } : o)) })
 
-export function App({ salir }: { salir?: () => void }) {
+export function App() {
   const { datos, listo, falla, leer, guardar } = useDatos()
   const [dia, setDia] = useState(() => diaInicial([]))
   const [vista, setVista] = useState<Vista>("pedidos")
@@ -77,6 +77,10 @@ export function App({ salir }: { salir?: () => void }) {
     const a = f(ajustes)
     void guardar((d) => ({ ...d, ajustes: a }), () => almacen.ajustar(a))
   }
+  async function compartir() {
+    try { await navigator.clipboard.writeText(enlace); toast.success("Enlace copiado. Mándalo solo a quien esté en la cocina.") }
+    catch { toast.error("Este navegador no dejó copiar") }
+  }
   async function copiar() {
     try { await navigator.clipboard.writeText(resumenTexto(dia, delDia, c)); toast.success("Lista copiada, ya la puedes pegar en WhatsApp") }
     catch { toast.error("Este navegador no dejó copiar") }
@@ -84,7 +88,7 @@ export function App({ salir }: { salir?: () => void }) {
 
   return (
     <div className="pb-28">
-      <Encabezado dia={dia} irA={irA} nuevo={nuevo} listo={listo} salir={salir} porEntregar={vivos.filter((o) => o.st === "p").length} entregados={vivos.filter((o) => o.st === "e").length} venta={suma(vivos)} porCobrar={suma(vivos.filter((o) => !o.pago))} />
+      <Encabezado dia={dia} irA={irA} nuevo={nuevo} listo={listo} compartir={sb ? compartir : undefined} porEntregar={vivos.filter((o) => o.st === "p").length} entregados={vivos.filter((o) => o.st === "e").length} venta={suma(vivos)} porCobrar={suma(vivos.filter((o) => !o.pago))} />
       {falla && <div role="alert" className="flex flex-wrap items-center gap-3 bg-rosa px-4 py-2.5 md:px-9">{listo ? "Sin conexión: lo que ves puede estar atrasado." : "No se pudieron cargar los pedidos."}<Button size="sm" variant="outline" onClick={() => void leer()}>Intentar otra vez</Button></div>}
       <main className="mx-auto max-w-[1240px] px-4 py-6 md:px-9">
         {vista === "precios" ? <Precios ajustes={ajustes} cambiar={ajustar} listo={listo} /> : vista === "corte" ? <Corte dia={dia} pedidos={delDia} ajustes={ajustes} /> : (

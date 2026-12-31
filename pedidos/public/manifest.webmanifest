@@ -2,7 +2,6 @@
   "name": "La Casa del Sushi, pedidos",
   "short_name": "Pedidos",
   "lang": "es-MX",
-  "start_url": "/",
   "display": "standalone",
   "background_color": "#0c0c0d",
   "theme_color": "#0c0c0d",
