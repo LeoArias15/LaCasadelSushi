@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { avisoHora, hora12, ligaMapa, ligaWhatsApp, nombrePieza, PAGOS, pesos, piezas, totalDe, type Ajustes, type Pago, type Pedido } from "@/lib/negocio"
+import { avisoHora, esGrupo, hora12, ligaMapa, ligaWhatsApp, nombrePieza, PAGOS, pesos, piezas, porPersona, SIN_PERSONA, sumaLineas, totalDe, type Ajustes, type Pago, type Pedido, type Pieza } from "@/lib/negocio"
 
 export interface Acciones {
   marcar: (o: Pedido, clave: string, si: boolean) => void
@@ -28,6 +28,22 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
   const completo = ps.length > 0 && hechos === ps.length
   const aviso = avisoHora(o, ahora)
   const wa = o.st !== "c" ? ligaWhatsApp(o, ajustes, completo) : null
+  // Si cambio un precio despues de entregar, no se muestran subtotales que ya no suman
+  const cuadra = Math.abs(sumaLineas(o.items, ajustes) + (o.tipo === "d" ? o.envio : 0) - totalDe(o, ajustes)) < 0.01
+  const boton = (x: Pieza) => (
+          <button key={x.clave} aria-pressed={x.hecho} disabled={o.st !== "p"} onClick={() => a.marcar(o, x.clave, !x.hecho)}
+            className={cn("flex min-h-11 items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left font-bold transition-colors disabled:opacity-60", x.hecho ? "text-muted-foreground" : "border-transparent bg-muted")}>
+            <span className={cn("grid size-6 shrink-0 place-items-center rounded-lg border-2", x.hecho ? "border-marca bg-marca text-marca-texto" : "border-muted-foreground")}>
+              {x.hecho && <motion.span initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}><Check className="size-4" strokeWidth={3.5} /></motion.span>}
+            </span>
+            <span className="relative">
+              {nombrePieza(x)}
+              <motion.span className="absolute top-1/2 left-0 h-0.5 w-full origin-left bg-current" initial={false} animate={{ scaleX: x.hecho ? 1 : 0 }} transition={{ duration: 0.25 }} />
+            </span>
+            {x.nota && <span className="min-w-0 rounded-lg bg-primary px-2 py-0.5 text-sm text-primary-foreground wrap-anywhere">{x.nota}</span>}
+            {x.producto.id === "charola" && <span className="ml-auto text-[13px] font-medium text-muted-foreground">Charola</span>}
+          </button>
+  )
   return (
     <motion.article layout="position"
       initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(orden, 8) * 0.06, type: "spring", stiffness: 220, damping: 24 } }}
@@ -54,22 +70,22 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
           {wa && <a className="flex items-center gap-1.5 py-3 font-bold text-aguacate underline" href={wa} target="_blank" rel="noreferrer"><MessageCircle className="size-4.5" /> {completo ? "Avisar que está listo" : "Confirmar por WhatsApp"}</a>}
         </div>
       )}
-      <div className="my-3 grid gap-2">
-        {ps.map((x) => (
-          <button key={x.clave} aria-pressed={x.hecho} disabled={o.st !== "p"} onClick={() => a.marcar(o, x.clave, !x.hecho)}
-            className={cn("flex min-h-11 items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left font-bold transition-colors disabled:opacity-60", x.hecho ? "text-muted-foreground" : "border-transparent bg-muted")}>
-            <span className={cn("grid size-6 shrink-0 place-items-center rounded-lg border-2", x.hecho ? "border-marca bg-marca text-marca-texto" : "border-muted-foreground")}>
-              {x.hecho && <motion.span initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}><Check className="size-4" strokeWidth={3.5} /></motion.span>}
-            </span>
-            <span className="relative">
-              {nombrePieza(x)}
-              <motion.span className="absolute top-1/2 left-0 h-0.5 w-full origin-left bg-current" initial={false} animate={{ scaleX: x.hecho ? 1 : 0 }} transition={{ duration: 0.25 }} />
-            </span>
-            {x.nota && <span className="min-w-0 rounded-lg bg-primary px-2 py-0.5 text-sm text-primary-foreground wrap-anywhere">{x.nota}</span>}
-            {x.producto.id === "charola" && <span className="ml-auto text-[13px] font-medium text-muted-foreground">Charola</span>}
-          </button>
-        ))}
-      </div>
+      {esGrupo(o.items) ? (
+        <div className="my-3 grid gap-4">
+          {porPersona(ps).map((g) => {
+            const van = g.cosas.filter((x) => x.hecho).length
+            return (
+              <div key={g.quien}>
+                <div className="mb-1.5 flex items-baseline gap-2">
+                  <h4 className="min-w-0 flex-1 font-bold wrap-anywhere">{g.quien || SIN_PERSONA}</h4>
+                  <span className="shrink-0 text-sm text-muted-foreground">{van === g.cosas.length ? "Listo" : `${van} de ${g.cosas.length}`}{cuadra && `, ${pesos(sumaLineas(o.items.filter((l) => (l.quien ?? "") === g.quien), ajustes))}`}</span>
+                </div>
+                <div className="grid gap-2">{g.cosas.map(boton)}</div>
+              </div>
+            )
+          })}
+        </div>
+      ) : <div className="my-3 grid gap-2">{ps.map(boton)}</div>}
       {o.nota && <p className="mb-3 whitespace-pre-wrap wrap-anywhere"><b>Nota:</b> {o.nota}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-xl">{pesos(totalDe(o, ajustes))}</b>

@@ -14,7 +14,7 @@ export interface Producto {
   rollos?: Mitades[]
 }
 /** nota: cambio pedido para ese articulo (surimi, pollo, sin pepino...). */
-export interface Linea { id: string; p: string; n: number; f: string; nota?: string }
+export interface Linea { id: string; p: string; n: number; f: string; nota?: string; /** Persona, en pedidos de grupo. */ quien?: string }
 export const CAMBIOS = ["Surimi", "Pollo"]
 export interface Pedido {
   id: string; nombre: string; dia: string; hora: string; tipo: "r" | "d"
@@ -28,7 +28,7 @@ export interface Conteo { v: number; u: number }
 export type Existencias = Partial<Record<"placas" | "salsa", Conteo>>
 export interface Receta { rinde: number; soya: number; agua: number; limones: number; chiles: number }
 export interface Ajustes { precios: Record<string, number>; ocultos: string[]; receta: Receta }
-export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fruta: string; nota: string; hecho: boolean }
+export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fruta: string; nota: string; quien: string; hecho: boolean }
 
 export const TIPOS: Record<Tipo, string> = { C: "California", E: "Empanizado", P: "Philadelphia", F: "Frutas", M: "Camarón" }
 export const FRUTAS = ["Fresa", "Aguacate", "Plátano macho", "Mixto"]
@@ -70,7 +70,7 @@ export function piezas(o: Pick<Pedido, "items" | "st" | "hechos">): Pieza[] {
     return Array.from({ length: l.n }, (_, i) =>
       (producto.rollos ?? [undefined]).map((rollo, j) => {
         const clave = `${l.id}-${i}-${j}`
-        return { clave, producto, rollo, fruta: l.f, nota: l.nota?.trim() ?? "", hecho: o.st === "e" || o.hechos.includes(clave) }
+        return { clave, producto, rollo, fruta: l.f, nota: l.nota?.trim() ?? "", quien: l.quien ?? "", hecho: o.st === "e" || o.hechos.includes(clave) }
       })
     ).flat()
   })
@@ -86,6 +86,17 @@ const textoLinea = (l: Linea) => {
   const extra = [l.f.toLowerCase(), l.nota?.trim()].filter(Boolean).join(", ")
   return `${l.n} ${POR_ID[l.p]?.nombre ?? l.p}${extra ? ` (${extra})` : ""}`
 }
+/** Junta por persona, en el orden en que se capturaron. Sin persona queda en "". */
+export function porPersona<T extends { quien?: string }>(lista: T[]) {
+  const m = new Map<string, T[]>()
+  for (const x of lista) m.set(x.quien ?? "", [...(m.get(x.quien ?? "") ?? []), x])
+  return [...m].map(([quien, cosas]) => ({ quien, cosas }))
+}
+export const esGrupo = (items: Linea[]) => items.some((l) => l.quien)
+export const SIN_PERSONA = "Sin persona"
+const textoItems = (items: Linea[], sep: string) => esGrupo(items)
+  ? porPersona(items).map((g) => `${g.quien || SIN_PERSONA}: ${g.cosas.map(textoLinea).join(", ")}`).join("; ")
+  : items.map(textoLinea).join(sep)
 /** Piezas pendientes que llevan un cambio, juntas las que son iguales. */
 export function conCambios(pedidos: Pedido[]) {
   const m = new Map<string, { nombre: string; nota: string; n: number }>()
@@ -97,10 +108,12 @@ export function conCambios(pedidos: Pedido[]) {
   return [...m.values()]
 }
 
+export const sumaLineas = (items: Linea[], a: Ajustes) => items.reduce((s, l) => s + precioDe(l.p, a) * l.n, 0)
+
 /** Al entregar se congela el total, para que cambiar precios despues no altere la venta. */
 export function totalDe(o: Pick<Pedido, "items" | "st" | "total" | "tipo" | "envio">, a: Ajustes) {
   if (o.st === "e" && o.total != null) return o.total
-  return o.items.reduce((s, l) => s + precioDe(l.p, a) * l.n, 0) + (o.tipo === "d" ? o.envio : 0)
+  return sumaLineas(o.items, a) + (o.tipo === "d" ? o.envio : 0)
 }
 
 const queda = (c: Conteo | undefined, usado: number) => (c ? Math.max(0, c.v - (usado - c.u)) : 0)
@@ -182,7 +195,7 @@ export function ligaWhatsApp(o: Pedido, a: Ajustes, completo: boolean) {
   const d = o.tel.replace(/\D/g, "")
   if (d.length < 10) return null
   const total = o.pago ? "Ya está pagado, gracias." : `Total a pagar: ${pesos(totalDe(o, a))}.`
-  const lista = o.items.map(textoLinea).join(", ")
+  const lista = textoItems(o.items, ", ")
   const texto = completo
     ? `Hola ${o.nombre}, tu pedido de La Casa del Sushi ya está listo. ${o.tipo === "d" ? "En un momento sale a tu domicilio." : "Ya puedes pasar por él."} ${total}`
     : `Hola ${o.nombre}, confirmamos tu pedido de La Casa del Sushi: ${lista}. ${o.tipo === "d" ? "Entrega a domicilio" : "Para recoger"} el ${diaLargo(o.dia)}${o.hora ? ` a las ${hora12(o.hora)}` : ""}. ${total}`
@@ -204,7 +217,7 @@ export function csv(pedidos: Pedido[], a: Ajustes) {
   // El apostrofo evita que Excel tome como formula un texto que empieza con = + - @
   const celda = (v: string | number) => { const s = String(v); return `"${(typeof v === "string" && /^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"` }
   const est = { p: "Pendiente", e: "Entregado", c: "Cancelado" }
-  const filas = [...pedidos].sort(porHora).map((o) => [o.dia, hora12(o.hora), o.nombre, o.tel, o.tipo === "d" ? "Domicilio" : "Recoge", o.dir, o.items.map(textoLinea).join("; "), o.tipo === "d" ? o.envio : 0, totalDe(o, a), o.pago || "Falta pagar", est[o.st], o.nota])
+  const filas = [...pedidos].sort(porHora).map((o) => [o.dia, hora12(o.hora), o.nombre, o.tel, o.tipo === "d" ? "Domicilio" : "Recoge", o.dir, textoItems(o.items, "; "), o.tipo === "d" ? o.envio : 0, totalDe(o, a), o.pago || "Falta pagar", est[o.st], o.nota])
   return "\ufeff" + [["Día", "Hora", "Cliente", "Teléfono", "Entrega", "Dirección", "Productos", "Envío", "Total", "Pago", "Estado", "Nota"], ...filas].map((f) => f.map(celda).join(",")).join("\r\n")
 }
 
@@ -226,6 +239,6 @@ export function resumenTexto(dia: string, pedidos: Pedido[], c: Cuentas) {
     ...(Object.keys(TIPOS) as Tipo[]).filter((t) => c.falta[t]).map((t) => `${TIPOS[t]}: ${medios(c.falta[t]!)}${t === "F" ? ` (${frutas})` : ""}`),
     ...Object.entries(c.otros).map(([k, v]) => `${k}: ${v}`),
     `Placas por hacer: ${c.placasPorHacer}`, `Tandas de salsa por hacer: ${medios(c.tandas)}`, "", "PEDIDOS",
-    ...pen.map((o) => `${hora12(o.hora)} ${o.nombre}: ${piezas(o).filter((x) => !x.hecho).map((x) => nombrePieza(x) + (x.nota ? ` [${x.nota}]` : "")).join(", ") || "listo"}${o.nota ? ` | Nota: ${o.nota}` : ""}`),
+    ...pen.map((o) => `${hora12(o.hora)} ${o.nombre}: ${porPersona(piezas(o).filter((x) => !x.hecho)).map((g) => (g.quien ? `\n   ${g.quien}: ` : "") + g.cosas.map((x) => nombrePieza(x) + (x.nota ? ` [${x.nota}]` : "")).join(", ")).join("") || "listo"}${o.nota ? ` | Nota: ${o.nota}` : ""}`),
   ].join("\n")
 }

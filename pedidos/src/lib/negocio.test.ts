@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, corte, csv, ligaWhatsApp, porHora, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
+import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, corte, csv, ligaWhatsApp, porHora, resumenTexto, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
 
 const pedido = (p: Partial<Pedido>, ids: string[]): Pedido => ({
   id: "x", nombre: "Ana", dia: "2026-12-31", hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", st: "p", total: null, creado: 0, hechos: [],
@@ -56,6 +56,12 @@ describe("cuentas", () => {
     expect(conCambios([con("Surimi"), con("surimi ", ["a-0-0"])])).toEqual([{ nombre: "California", nota: "Surimi", n: 3 }])
     expect(decodeURIComponent(ligaWhatsApp(con("Pollo"), AJUSTES, false)!)).toContain("2 California (Pollo), 1 Philadelphia.")
     expect(csv([con("Pollo")], AJUSTES)).toContain("2 California (Pollo); 1 Philadelphia")
+  })
+  it("pedido de grupo", () => {
+    const o = pedido({ nombre: "Empresa", tel: "3312345678", items: [{ id: "a", p: "cal", n: 1, f: "", quien: "Luis" }, { id: "b", p: "phi", n: 1, f: "", quien: "Ana", nota: "Pollo" }, { id: "c", p: "yak", n: 1, f: "", quien: "Luis" }] }, [])
+    expect(calcula([o], {}, RECETA).falta).toEqual({ C: 1, P: 1 })
+    expect(decodeURIComponent(ligaWhatsApp(o, AJUSTES, false)!)).toContain("Luis: 1 California, 1 Yakimeshi; Ana: 1 Philadelphia (Pollo).")
+    expect(resumenTexto("2026-12-31", [o], calcula([o], {}, RECETA))).toContain("Empresa: \n   Luis: California, Yakimeshi\n   Ana: Philadelphia [Pollo]")
   })
   it("totales, piezas y dia inicial", () => {
     expect(totalDe(pedido({ tipo: "d", envio: 30 }, ["charola"]), AJUSTES)).toBe(520)

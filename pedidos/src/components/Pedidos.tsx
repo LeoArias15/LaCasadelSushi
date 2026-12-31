@@ -18,7 +18,7 @@ export function Pedidos({ pedidos, ajustes, sellados, filtro, setFiltro, busca, 
   if (cuantos("c")) filtros.push(["c", "Cancelados", cuantos("c")])
   const q = busca.trim().toLowerCase()
   const lista = pedidos.filter((o) => {
-    if (q && !o.nombre.toLowerCase().includes(q)) return false
+    if (q && ![o.nombre, ...o.items.map((l) => l.quien ?? "")].some((n) => n.toLowerCase().includes(q))) return false
     if (sellados.includes(o.id)) return true
     if (filtro === "t" ? o.st === "c" : o.st !== filtro) return false
     return !tipo || piezas(o).some((x) => !x.hecho && x.rollo?.some(([t]) => t === tipo))

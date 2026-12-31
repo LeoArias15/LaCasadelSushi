@@ -45,7 +45,7 @@ export function App() {
   const nuevo = () => {
     const b = borrador.leer<Pedido>()
     if (b?.items) { setForm({ nuevo: true, p: { ...b, creado: Date.now() } }); toast("Recuperé el pedido que dejaste a medias"); return }
-    setForm({ nuevo: true, p: { id: nuevoId(), nombre: "", dia, hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", items: [], st: "p", total: null, creado: Date.now(), hechos: [] } })
+    setForm({ nuevo: true, p: { id: nuevoId(), nombre: "", dia, hora: "", tipo: "d", dir: "", tel: "", envio: 0, nota: "", pago: "", items: [], st: "p", total: null, creado: Date.now(), hechos: [] } })
   }
 
   async function guardarPedido(p: Pedido) {
