@@ -15,7 +15,8 @@ if (enHash) { clave = decodeURIComponent(enHash[1]); recuerda() }
 function recuerda() { try { localStorage.setItem(GUARDADA, clave) } catch { /* sin memoria */ } }
 
 let desfase = 0 // el reloj de la tele puede estar mal: se usa la hora del servidor
-const ahora = () => Date.now() + desfase
+// Guadalajara es UTC-6 todo el ano: se compensa si la tele tiene otra zona horaria
+const ahora = () => Date.now() + desfase + (new Date().getTimezoneOffset() - 360) * 60000
 
 function pide(ruta: string, cuerpo: string | null, listo: (error: number, datos: unknown) => void) {
   const x = new XMLHttpRequest()
