@@ -65,6 +65,7 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
               {nombrePieza(x)}
               <motion.span className="absolute top-1/2 left-0 h-0.5 w-full origin-left bg-current" initial={false} animate={{ scaleX: x.hecho ? 1 : 0 }} transition={{ duration: 0.25 }} />
             </span>
+            {x.nota && <span className="min-w-0 rounded-lg bg-primary px-2 py-0.5 text-sm text-primary-foreground wrap-anywhere">{x.nota}</span>}
             {x.producto.id === "charola" && <span className="ml-auto text-[13px] font-medium text-muted-foreground">Charola</span>}
           </button>
         ))}

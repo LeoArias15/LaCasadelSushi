@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { borrador } from "@/lib/pantalla"
-import { FRUTAS, llevaFruta, MENU, nuevoId, numero, PAGOS, pesos, pesosEnteros, POR_ID, precioDe, totalDe, type Ajustes, type Pago, type Pedido } from "@/lib/negocio"
+import { CAMBIOS, FRUTAS, llevaFruta, MENU, nuevoId, numero, PAGOS, pesos, pesosEnteros, POR_ID, precioDe, totalDe, type Ajustes, type Linea, type Pago, type Pedido } from "@/lib/negocio"
 
 const campo = "h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-medium"
 
@@ -38,9 +38,12 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
 
   const agregar = (id: string) => setD((x) => {
     // Las de fruta van en renglon aparte, porque cada una puede llevar distinta
-    const ya = !llevaFruta(POR_ID[id]) && x.items.some((l) => l.p === id)
-    return { ...x, items: ya ? x.items.map((l) => (l.p === id ? { ...l, n: l.n + 1 } : l)) : [...x.items, { id: nuevoId(), p: id, n: 1, f: "" }] }
+    // y lo que ya tiene nota tampoco se junta con uno normal
+    const ya = llevaFruta(POR_ID[id]) ? undefined : x.items.find((l) => l.p === id && !l.nota?.trim())
+    return { ...x, items: ya ? x.items.map((l) => (l === ya ? { ...l, n: l.n + 1 } : l)) : [...x.items, { id: nuevoId(), p: id, n: 1, f: "" }] }
   })
+  const cambia = (id: string, c: Partial<Linea>) => setD((x) => ({ ...x, items: x.items.map((l) => (l.id === id ? { ...l, ...c } : l)) }))
+  const separar = (id: string) => setD((x) => ({ ...x, items: x.items.flatMap((l) => (l.id === id ? [{ ...l, n: l.n - 1 }, { ...l, id: nuevoId(), n: 1, nota: "" }] : [l])) }))
   const suma = (id: string, n: number) => setD((x) => ({ ...x, items: x.items.map((l) => (l.id === id ? { ...l, n: l.n + n } : l)).filter((l) => l.n > 0) }))
 
   async function enviar(e: FormEvent) {
@@ -98,10 +101,20 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
                     <Button type="button" variant="outline" size="icon" aria-label="Agregar uno" onClick={() => suma(l.id, 1)}><Plus /></Button>
                   </div>
                   {llevaFruta(POR_ID[l.p]) && (
-                    <select className={campo} aria-label="Fruta" value={l.f} onChange={(e) => pon({ items: d.items.map((x) => (x.id === l.id ? { ...x, f: e.target.value } : x)) })}>
+                    <select className={campo} aria-label="Fruta" value={l.f} onChange={(e) => cambia(l.id, { f: e.target.value })}>
                       <option value="">Elige la fruta</option>{FRUTAS.map((f) => <option key={f}>{f}</option>)}
                     </select>
                   )}
+                  <Input aria-label={`Nota de ${POR_ID[l.p]?.nombre}`} placeholder="Nota: surimi, pollo, sin pepino…" autoComplete="off" maxLength={120} value={l.nota ?? ""} onChange={(e) => cambia(l.id, { nota: e.target.value })} />
+                  <div className="flex flex-wrap gap-2">
+                    {POR_ID[l.p]?.rollos && CAMBIOS.map((t) => {
+                      const partes = (l.nota ?? "").split(",").map((s) => s.trim()).filter(Boolean)
+                      const puesto = partes.some((s) => s.toLowerCase() === t.toLowerCase())
+                      return <button key={t} type="button" aria-pressed={puesto} className="min-h-11 rounded-full border px-4 font-bold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                        onClick={() => cambia(l.id, { nota: (puesto ? partes.filter((s) => s.toLowerCase() !== t.toLowerCase()) : [...partes, t]).join(", ") })}>{t}</button>
+                    })}
+                    {l.n > 1 && <Button type="button" variant="ghost" className="underline" onClick={() => separar(l.id)}>Separar uno</Button>}
+                  </div>
                 </div>
               ))}
             </div>
@@ -112,7 +125,7 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
               </>}
               <div className="grid gap-1.5"><Label htmlFor="tel">Teléfono (opcional)</Label><Input id="tel" type="tel" autoComplete="off" maxLength={30} value={d.tel} onChange={(e) => pon({ tel: e.target.value })} /></div>
             </div>
-            <div className="grid gap-1.5"><Label htmlFor="nota">Notas</Label><Textarea id="nota" maxLength={400} placeholder="Sin pepino, salsa extra…" value={d.nota} onChange={(e) => pon({ nota: e.target.value })} /></div>
+            <div className="grid gap-1.5"><Label htmlFor="nota">Nota de todo el pedido</Label><Textarea id="nota" maxLength={400} placeholder="Salsa extra, tocar el timbre…" value={d.nota} onChange={(e) => pon({ nota: e.target.value })} /></div>
             <div className="grid gap-1.5"><Label htmlFor="pago">Pago</Label><select id="pago" className={campo} value={d.pago} onChange={(e) => pon({ pago: e.target.value as Pago })}>{PAGOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
             {esNuevo && (d.nombre || d.items.length > 0) && <Button type="button" variant="ghost" className="justify-self-start underline" onClick={vaciar}>Vaciar y empezar de nuevo</Button>}
             {!esNuevo && <Button type="button" variant="ghost" className="justify-self-start text-destructive underline" onClick={() => (seguro ? cancelar(inicial) : setSeguro(true))}>{seguro ? "¿Seguro? Toca otra vez para cancelarlo" : "Cancelar este pedido"}</Button>}

@@ -8,7 +8,7 @@ import { medios, TIPOS, type Cuentas, type Receta, type Tipo } from "@/lib/negoc
 import { Rollo, Titulo } from "./Rollo"
 
 interface Props {
-  c: Cuentas; carga: { hora: string; n: number }[]; receta: Receta; tipo: Tipo | null; listo: boolean
+  c: Cuentas; cambios: { nombre: string; nota: string; n: number }[]; carga: { hora: string; n: number }[]; receta: Receta; tipo: Tipo | null; listo: boolean
   elegir: (t: Tipo) => void; copiar: () => void; contar: (que: "placas" | "salsa", paso: number) => void
 }
 
@@ -25,7 +25,7 @@ function Contador({ titulo, ayuda, valor, menos, mas, sufijo, listo }: { titulo:
   )
 }
 
-export function Cocina({ c, carga, receta, tipo, elegir, copiar, contar, listo }: Props) {
+export function Cocina({ c, cambios, carga, receta, tipo, elegir, copiar, contar, listo }: Props) {
   const tipos = (Object.keys(TIPOS) as Tipo[]).filter((t) => t !== "M" || c.total.M)
   const pantalla = usePantallaEncendida()
   const mayor = Math.max(1, ...carga.map((x) => x.n))
@@ -64,6 +64,12 @@ export function Cocina({ c, carga, receta, tipo, elegir, copiar, contar, listo }
       </div>
       {otros.length > 0 && <p><b>También faltan:</b> {otros.map(([k, v]) => `${v} ${k}`).join(", ")}</p>}
 
+      {cambios.length > 0 && (
+        <div className="mt-3.5 rounded-2xl border-2 border-primary p-4.5">
+          <h3 className="mb-1 text-lg font-bold">Llevan cambio</h3>
+          <ul>{cambios.map((x) => <li key={x.nombre + x.nota} className="py-1 wrap-anywhere"><b>{x.n} {x.nombre}:</b> {x.nota}</li>)}</ul>
+        </div>
+      )}
       {carga.length > 0 && (
         <div className="mt-3.5 rounded-2xl bg-muted p-4.5">
           <h3 className="mb-2 text-lg font-bold">Sushis por hora de entrega</h3>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { AJUSTES, avisoHora, calcula, cargaPorHora, corte, csv, ligaWhatsApp, porHora, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
+import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, corte, csv, ligaWhatsApp, porHora, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
 
 const pedido = (p: Partial<Pedido>, ids: string[]): Pedido => ({
   id: "x", nombre: "Ana", dia: "2026-12-31", hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", st: "p", total: null, creado: 0, hechos: [],
@@ -50,6 +50,12 @@ describe("cuentas", () => {
     expect(csv(l, AJUSTES)).toContain('"\'=1+1"')
     expect(ligaWhatsApp(l[1], AJUSTES, true)).toContain("wa.me/523312345678?text=")
     expect(ligaWhatsApp(l[0], AJUSTES, true)).toBeNull()
+  })
+  it("notas por articulo", () => {
+    const con = (nota: string, hechos: string[] = []) => pedido({ hechos, tel: "3312345678", items: [{ id: "a", p: "cal", n: 2, f: "", nota }, { id: "b", p: "phi", n: 1, f: "" }] }, [])
+    expect(conCambios([con("Surimi"), con("surimi ", ["a-0-0"])])).toEqual([{ nombre: "California", nota: "Surimi", n: 3 }])
+    expect(decodeURIComponent(ligaWhatsApp(con("Pollo"), AJUSTES, false)!)).toContain("2 California (Pollo), 1 Philadelphia.")
+    expect(csv([con("Pollo")], AJUSTES)).toContain("2 California (Pollo); 1 Philadelphia")
   })
   it("totales, piezas y dia inicial", () => {
     expect(totalDe(pedido({ tipo: "d", envio: 30 }, ["charola"]), AJUSTES)).toBe(520)
