@@ -1,0 +1,129 @@
+import { Minus, Plus } from "lucide-react"
+import { motion } from "motion/react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { NumberTicker } from "@/components/magicui/number-ticker"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { borrador } from "@/lib/pantalla"
+import { FRUTAS, llevaFruta, MENU, nuevoId, numero, PAGOS, pesos, pesosEnteros, POR_ID, precioDe, totalDe, type Ajustes, type Pago, type Pedido } from "@/lib/negocio"
+
+const campo = "h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-medium"
+
+interface Props { inicial: Pedido; esNuevo: boolean; ajustes: Ajustes; anteriores: Pedido[]; cerrar: () => void; guardar: (p: Pedido) => Promise<boolean>; cancelar: (p: Pedido) => void }
+
+export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guardar, cancelar }: Props) {
+  const [d, setD] = useState(inicial)
+  const [envio, setEnvio] = useState(inicial.envio ? String(inicial.envio) : "")
+  const [error, setError] = useState("")
+  const [ocupado, setOcupado] = useState(false)
+  const [seguro, setSeguro] = useState(false)
+  const pon = (c: Partial<Pedido>) => setD((x) => ({ ...x, ...c }))
+  const total = totalDe({ ...d, envio: numero(envio) }, ajustes)
+
+  // Clientes que ya pidieron, con sus datos mas recientes
+  const clientes = useMemo(() => {
+    const m = new Map<string, Pedido>()
+    for (const o of [...anteriores].sort((a, b) => a.creado - b.creado)) m.set(o.nombre.trim().toLowerCase(), o)
+    return m
+  }, [anteriores])
+  const nombrar = (nombre: string) => {
+    const c = esNuevo ? clientes.get(nombre.trim().toLowerCase()) : undefined
+    setD((x) => ({ ...x, nombre, tel: x.tel || c?.tel || "", dir: x.dir || c?.dir || "" }))
+  }
+  useEffect(() => { if (esNuevo && (d.nombre || d.items.length)) borrador.guardar({ ...d, envio: numero(envio) }) }, [d, envio, esNuevo])
+  const vaciar = () => { borrador.borrar(); setEnvio(""); setD({ ...inicial, id: nuevoId(), nombre: "", hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", items: [], hechos: [] }) }
+
+  const agregar = (id: string) => setD((x) => {
+    // Las de fruta van en renglon aparte, porque cada una puede llevar distinta
+    const ya = !llevaFruta(POR_ID[id]) && x.items.some((l) => l.p === id)
+    return { ...x, items: ya ? x.items.map((l) => (l.p === id ? { ...l, n: l.n + 1 } : l)) : [...x.items, { id: nuevoId(), p: id, n: 1, f: "" }] }
+  })
+  const suma = (id: string, n: number) => setD((x) => ({ ...x, items: x.items.map((l) => (l.id === id ? { ...l, n: l.n + n } : l)).filter((l) => l.n > 0) }))
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (ocupado) return
+    if (!d.nombre.trim()) return setError("Escribe para quién es el pedido.")
+    if (!d.dia) return setError("Elige el día.")
+    if (!d.items.length) return setError("Agrega al menos un producto.")
+    setError(""); setOcupado(true)
+    if (await guardar({ ...d, nombre: d.nombre.trim(), envio: numero(envio) })) { if (esNuevo) borrador.borrar(); return cerrar() }
+    setOcupado(false); setError("No se guardó. Revisa tu internet e intenta otra vez.")
+  }
+
+  return (
+    <Dialog open onOpenChange={(si) => !si && !ocupado && cerrar()}>
+      <DialogContent showCloseButton={false} onInteractOutside={(e) => e.preventDefault()}
+        className="flex h-dvh max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(900px,94dvh)] sm:max-w-2xl sm:rounded-2xl data-[state=open]:slide-in-from-bottom-10">
+        <form onSubmit={enviar} noValidate className="flex min-h-0 flex-1 flex-col">
+          <div className="flex items-center gap-2 bg-tinta px-4 py-3 pt-[max(12px,env(safe-area-inset-top))] text-white">
+            <DialogTitle className="flex-1 font-brocha text-2xl font-normal">{esNuevo ? "Nuevo pedido" : "Editar pedido"}</DialogTitle>
+            <DialogDescription className="sr-only">Datos del cliente y productos del pedido</DialogDescription>
+            <DialogClose asChild><Button type="button" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white dark:bg-transparent">Cerrar</Button></DialogClose>
+          </div>
+          <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 sm:p-5">
+            <div className="grid gap-1.5"><Label htmlFor="nombre">¿Para quién es?</Label><Input id="nombre" autoComplete="off" maxLength={80} value={d.nombre} list="clientes" onChange={(e) => nombrar(e.target.value)} /><datalist id="clientes">{[...clientes.values()].map((o) => <option key={o.id} value={o.nombre} />)}</datalist></div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid min-w-0 gap-1.5"><Label htmlFor="fdia">Día</Label><Input id="fdia" type="date" value={d.dia} onChange={(e) => pon({ dia: e.target.value })} /></div>
+              <div className="grid min-w-0 gap-1.5"><Label htmlFor="hora">Hora de entrega</Label><Input id="hora" type="time" value={d.hora} onChange={(e) => pon({ hora: e.target.value })} /></div>
+              <div className="col-span-2 grid gap-1.5 sm:col-span-1"><Label htmlFor="tipo">Entrega</Label>
+                <select id="tipo" className={campo} value={d.tipo} onChange={(e) => pon({ tipo: e.target.value as "r" | "d" })}><option value="r">Pasa a recoger</option><option value="d">A domicilio</option></select></div>
+            </div>
+            <div>
+              <h3 className="mb-2 text-lg font-bold">Agregar</h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {MENU.filter((p) => !ajustes.ocultos.includes(p.id)).map((p) => {
+                  const n = d.items.filter((l) => l.p === p.id).reduce((s, l) => s + l.n, 0)
+                  return (
+                    <motion.button type="button" key={p.id} whileTap={{ scale: 0.94 }} onClick={() => agregar(p.id)} className="relative min-h-14 rounded-xl border px-3 py-2 text-left leading-tight font-bold">
+                      {p.nombre}<small className="block text-sm font-medium text-muted-foreground">{pesos(precioDe(p.id, ajustes))}</small>
+                      {n > 0 && <motion.span key={n} initial={{ scale: 1.7 }} animate={{ scale: 1 }} className="absolute -top-1.5 -right-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 text-sm text-primary-foreground">{n}</motion.span>}
+                    </motion.button>
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <h3 className="text-lg font-bold">En el pedido</h3>
+              {!d.items.length && <p className="py-2 text-muted-foreground">Todavía no agregas nada.</p>}
+              {d.items.map((l) => (
+                <div key={l.id} className="grid gap-2 border-b py-2.5">
+                  <div className="flex items-center gap-2">
+                    <b className="min-w-0 flex-1 leading-tight">{POR_ID[l.p]?.nombre}</b>
+                    <Button type="button" variant="outline" size="icon" aria-label="Quitar uno" onClick={() => suma(l.id, -1)}><Minus /></Button>
+                    <b className="min-w-6 text-center">{l.n}</b>
+                    <Button type="button" variant="outline" size="icon" aria-label="Agregar uno" onClick={() => suma(l.id, 1)}><Plus /></Button>
+                  </div>
+                  {llevaFruta(POR_ID[l.p]) && (
+                    <select className={campo} aria-label="Fruta" value={l.f} onChange={(e) => pon({ items: d.items.map((x) => (x.id === l.id ? { ...x, f: e.target.value } : x)) })}>
+                      <option value="">Elige la fruta</option>{FRUTAS.map((f) => <option key={f}>{f}</option>)}
+                    </select>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {d.tipo === "d" && <>
+                <div className="grid gap-1.5"><Label htmlFor="dir">Dirección</Label><Input id="dir" autoComplete="off" maxLength={200} value={d.dir} onChange={(e) => pon({ dir: e.target.value })} /></div>
+                <div className="grid gap-1.5"><Label htmlFor="envio">Envío ($)</Label><Input id="envio" inputMode="decimal" value={envio} onChange={(e) => setEnvio(e.target.value)} /></div>
+              </>}
+              <div className="grid gap-1.5"><Label htmlFor="tel">Teléfono (opcional)</Label><Input id="tel" type="tel" autoComplete="off" maxLength={30} value={d.tel} onChange={(e) => pon({ tel: e.target.value })} /></div>
+            </div>
+            <div className="grid gap-1.5"><Label htmlFor="nota">Notas</Label><Textarea id="nota" maxLength={400} placeholder="Sin pepino, salsa extra…" value={d.nota} onChange={(e) => pon({ nota: e.target.value })} /></div>
+            <div className="grid gap-1.5"><Label htmlFor="pago">Pago</Label><select id="pago" className={campo} value={d.pago} onChange={(e) => pon({ pago: e.target.value as Pago })}>{PAGOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
+            {esNuevo && (d.nombre || d.items.length > 0) && <Button type="button" variant="ghost" className="justify-self-start underline" onClick={vaciar}>Vaciar y empezar de nuevo</Button>}
+            {!esNuevo && <Button type="button" variant="ghost" className="justify-self-start text-destructive underline" onClick={() => (seguro ? cancelar(inicial) : setSeguro(true))}>{seguro ? "¿Seguro? Toca otra vez para cancelarlo" : "Cancelar este pedido"}</Button>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+            {error && <p role="alert" className="w-full font-bold text-destructive">{error}</p>}
+            <NumberTicker value={total} formato={pesosEnteros} className="flex-1 font-brocha text-2xl" />
+            <Button type="submit" disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar pedido"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

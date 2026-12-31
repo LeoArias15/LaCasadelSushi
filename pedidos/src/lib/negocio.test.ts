@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest"
+import { AJUSTES, avisoHora, calcula, cargaPorHora, corte, csv, ligaWhatsApp, porHora, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
+
+const pedido = (p: Partial<Pedido>, ids: string[]): Pedido => ({
+  id: "x", nombre: "Ana", dia: "2026-12-31", hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", st: "p", total: null, creado: 0, hechos: [],
+  items: ids.map((id, i) => ({ id: "l" + i, p: id, n: 1, f: "Fresa" })), ...p,
+})
+
+describe("cuentas", () => {
+  it("desglosa charola y combinados, y cuenta placas de Philadelphia y Frutas", () => {
+    const c = calcula([pedido({}, ["phi", "emp"]), pedido({}, ["charola", "phi-fru"]), pedido({}, ["cal-phi", "cal-phi", "yak"])], {}, RECETA)
+    expect(c.falta).toEqual({ P: 3.5, E: 2, C: 2, F: 1.5 })
+    expect(c.placasPorHacer).toBe(5)
+    expect(c.porHacer).toBe(9)
+    expect(c.otros).toEqual({ Yakimeshi: 1 })
+    expect(c.tandas).toBe(0.5)
+  })
+  it("descuenta la pieza hecha y la placa que uso", () => {
+    const c = calcula([pedido({ hechos: ["l0-0-0"] }, ["phi", "emp", "fru"])], { placas: { v: 2, u: 0 } }, RECETA)
+    expect(c.falta).toEqual({ E: 1, F: 1 })
+    expect(c.placasListas).toBe(1)
+    expect(c.placasPorHacer).toBe(0)
+  })
+  it("la salsa baja al entregar, no al hacer", () => {
+    const ex = { salsa: { v: 25, u: 0 } }
+    expect(calcula([pedido({ hechos: ["l0-0-0"] }, ["cal"])], ex, RECETA).salsaAlcanza).toBe(25)
+    const c = calcula([pedido({ st: "e" }, ["cal"])], ex, RECETA)
+    expect(c.salsaAlcanza).toBe(24)
+    expect(c.sushisPorEntregar).toBe(0)
+  })
+  it("26 sushis piden tanda y media", () => {
+    expect(calcula([pedido({ items: [{ id: "a", p: "cal", n: 26, f: "" }] }, [])], {}, RECETA).tandas).toBe(1.5)
+  })
+  it("un cancelado no cuenta", () => {
+    const c = calcula([pedido({ st: "c" }, ["charola"])], {}, RECETA)
+    expect([c.porHacer, c.placasPorHacer, c.tandas]).toEqual([0, 0, 0])
+  })
+  it("avisa atrasos y la madrugada va al final de la noche", () => {
+    const t = new Date(2026, 11, 31, 20, 0).getTime()
+    expect(avisoHora(pedido({ hora: "19:45" }, []), t)).toEqual({ tarde: true, texto: "Atrasado 15 min" })
+    expect(avisoHora(pedido({ hora: "20:20" }, []), t)).toEqual({ tarde: false, texto: "En 20 min" })
+    expect(avisoHora(pedido({ hora: "00:30" }, []), t)).toBeNull()
+    const l = [pedido({ hora: "00:30" }, ["cal"]), pedido({ hora: "19:00" }, ["charola"]), pedido({}, ["cal"])]
+    expect([...l].sort(porHora).map((o) => o.hora)).toEqual(["19:00", "00:30", ""])
+    expect(cargaPorHora(l)).toEqual([{ hora: "7 pm", n: 4 }, { hora: "12 am", n: 1 }, { hora: "Sin hora", n: 1 }])
+  })
+  it("corte, csv y WhatsApp", () => {
+    const l = [pedido({ pago: "efectivo", st: "e", total: 110 }, ["cal"]), pedido({ nombre: "=1+1", tel: "33 1234 5678" }, ["charola"]), pedido({ st: "c" }, ["phi"])]
+    expect(corte(l, AJUSTES)).toMatchObject({ pedidos: 2, venta: 600, efectivo: 110, transferencia: 0, porCobrar: 490 })
+    expect(csv(l, AJUSTES)).toContain('"\'=1+1"')
+    expect(ligaWhatsApp(l[1], AJUSTES, true)).toContain("wa.me/523312345678?text=")
+    expect(ligaWhatsApp(l[0], AJUSTES, true)).toBeNull()
+  })
+  it("totales, piezas y dia inicial", () => {
+    expect(totalDe(pedido({ tipo: "d", envio: 30 }, ["charola"]), AJUSTES)).toBe(520)
+    expect(piezas(pedido({}, ["charola"]))).toHaveLength(4)
+    expect(medios(0.5) + medios(3.5) + medios(0)).toBe("½3½0")
+    expect(diaInicial([], new Date(2026, 11, 30, 20))).toBe("2026-12-31")
+    expect(diaInicial([pedido({}, [])], new Date(2027, 0, 1, 1))).toBe("2026-12-31")
+  })
+})
