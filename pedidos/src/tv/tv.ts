@@ -1,6 +1,6 @@
 // Vista para la tele: pedidos por entregar, del mas proximo al ultimo, acomodados en columnas sin tener que mover nada.
 import "./polis"
-import { avisoHora, calcula, cuantas, diaInicial, diaLargo, etiquetas, guarniciones, hora12, medios, MENU, nombrePieza, piezas, porHora, porPersona, RECETA, SIN_PERSONA, TIPOS, type Linea, type Pedido, type Pieza, type Tipo } from "../lib/negocio"
+import { AJUSTES, avisoHora, calcula, cuantas, diaInicial, diaLargo, etiquetas, guarniciones, hora12, medios, MENU, nombrePieza, piezas, porHora, pesos, porPersona, RECETA, SIN_PERSONA, sumaLineas, TIPOS, totalDe, type Ajustes, type Linea, type Pedido, type Pieza, type Tipo } from "../lib/negocio"
 
 declare const __LLAVE__: string
 const GUARDADA = "casa-del-sushi-clave"
@@ -42,10 +42,12 @@ function pide(ruta: string, cuerpo: string | null, listo: (error: number, datos:
 }
 
 // ---- contenido de cada cuadro ----
+let ajustes: Ajustes = AJUSTES
+const PAGO = { "": "Falta cobrar", efectivo: "Pagado", transferencia: "Pagado" }
 interface Cuadro { cab: string; seguido: string; secciones: string[]; clase: string }
 
 const tags = (x: Pieza) => etiquetas(x).map((e) => ` <em>${esc(e)}</em>`).join("")
-const renglon = (n: number | string, t: string, c = "") => `<div class="ren ${c}"><span class="n">${n}</span>${t}</div>`
+const renglon = (n: number | string, t: string, c = "") => `<div class="ren ${c}"><span class="n ${Number(n) > 1 ? "var" : ""}">${n}</span>${t}</div>`
 
 function renglones(o: Pedido, lineas: Linea[]) {
   const sueltos: { t: string; n: number }[] = []
@@ -73,13 +75,16 @@ function cuadro(o: Pedido): Cuadro {
   const ps = piezas(o), hay = cuantas(ps), faltan = cuantas(ps.filter((x) => !x.hecho)), gs = guarniciones(o)
   const lista = !faltan && gs.every((g) => g.hecho), a = avisoHora(o, ahora())
   const grupo = o.items.some((l) => l.quien)
-  const cab = (sigue: boolean) => `<div class="cab"><table><tr><td class="hora">${o.hora ? esc(hora12(o.hora)) : "Sin hora"}</td><td class="nom">${esc(o.nombre)}</td></tr></table><div class="inf">${sigue ? "continúa" : `${a ? `<span class="avi">${esc(a.texto)}</span>, ` : ""}${lista ? "Listo para entregar" : faltan ? `faltan ${faltan} de ${hay}` : "falta guarnición"}, ${o.tipo === "d" ? "a domicilio" : "pasa a recoger"}`}</div></div>`
+  const pil = (s: string, c = "") => `<span class="pil ${c}">${esc(s)}</span>`
+  const estado = lista ? pil("Listo para entregar", "ok") : faltan ? pil(`${hay - faltan} de ${hay} hechos`) : pil("Falta guarnición")
+  const cab = (sigue: boolean) => `<div class="cab"><table><tr><td class="nom">${esc(o.nombre)}</td><td class="hora">${o.hora ? esc(hora12(o.hora)) : "Sin hora"}</td></tr></table>`
+    + (sigue ? `<div class="inf">${pil("Continúa")}</div>` : `<div class="inf">${estado}${a ? pil(a.texto, a.tarde ? "mal" : "ya") : ""}</div><div class="pre ${o.pago ? "si" : ""}"><b>${pesos(totalDe(o, ajustes))}</b> ${PAGO[o.pago]} <span>${o.tipo === "d" ? "A domicilio" : "Recoge"}</span></div>`) + "</div>"
   const secciones: string[] = []
   if (o.nota) secciones.push(`<div class="not">${esc(o.nota)}</div>`)
   for (const g of porPersona(o.items)) {
     const gu = gs.find((x) => x.quien === g.quien)
-    const r = renglones(o, g.cosas) + (gu && !gu.hecho ? renglon("+", "Guarnición", "gua") : "")
-    if (r) secciones.push(`<div class="sec">${grupo ? `<div class="quien">${esc(g.quien || SIN_PERSONA)}</div>` : ""}${r}</div>`)
+    const r = renglones(o, g.cosas) + (gu && !gu.hecho ? renglon("", "Guarnición", "gua") : "")
+    if (r) secciones.push(`<div class="sec">${grupo ? `<div class="quien"><span>${pesos(sumaLineas(g.cosas, ajustes))}</span>${esc(g.quien || SIN_PERSONA)}</div>` : ""}${r}</div>`)
   }
   return { cab: cab(false), seguido: cab(true), secciones, clase: lista ? "lista" : a ? (a.tarde ? "tarde" : "pronto") : "" }
 }
@@ -129,11 +134,11 @@ function dibuja(cuadros: Cuadro[]) {
   // De letra grande a chica: la primera con la que todo cabe en una pantalla. Si ni asi, varias pantallas que van girando.
   const chica = W * 0.0125
   let mejor = null as null | ReturnType<typeof acomoda>, usado = chica
-  for (const f of [2.1, 1.9, 1.7, 1.55, 1.4, 1.28, 1.17, 1.08, 1]) {
+  for (const f of [2.1, 1.9, 1.7, 1.55, 1.4, 1.28, 1.17, 1.08, 1, 0.92]) {
     const tam = chica * f, columnas = Math.max(2, Math.min(5, Math.floor(W / (tam * 15.5))))
     const r = acomoda(cuadros, tam, columnas)
-    if (r.cabe && (r.hojas.length === 1 || f === 1)) { mejor = r; usado = tam; break }
-    if (f === 1) { mejor = r; usado = tam }
+    if (r.cabe && (r.hojas.length === 1 || f === 0.92)) { mejor = r; usado = tam; break }
+    if (f === 0.92) { mejor = r; usado = tam }
   }
   paginas = mejor!.hojas.length
   if (pagina >= paginas) pagina = 0
@@ -143,17 +148,33 @@ function dibuja(cuadros: Cuadro[]) {
 function muestra() {
   for (let i = 0; i < zona.children.length; i++) (zona.children[i] as HTMLElement).style.display = i === pagina ? "block" : "none"
   $("pie").hidden = paginas < 2
-  $("pie").textContent = `Pantalla ${pagina + 1} de ${paginas}`
+  $("cual").textContent = `Pantalla ${pagina + 1} de ${paginas}`
 }
 const gira = (n: number) => { if (paginas > 1) { pagina = (pagina + n + paginas) % paginas; muestra() } }
 let turno = setInterval(() => gira(1), GIRA)
-document.addEventListener("keydown", (e) => {
-  if (!$("entra").hidden || (e.keyCode !== 37 && e.keyCode !== 39)) return
-  gira(e.keyCode === 39 ? 1 : -1); clearInterval(turno); turno = setInterval(() => gira(1), GIRA)
+/** Si alguien la cambia a mano, se queda ahi un minuto antes de volver a girar sola. */
+let quieta = 0
+function amano(n: number) {
+  gira(n); clearInterval(turno); clearTimeout(quieta)
+  quieta = window.setTimeout(() => { gira(1); turno = setInterval(() => gira(1), GIRA) }, 60000)
+}
+// Flechas, canal +/- (33 y 34) y la ruedita del control
+const TECLAS: Record<number, number> = { 37: -1, 38: -1, 33: -1, 39: 1, 40: 1, 34: 1 }
+window.addEventListener("keydown", (e) => {
+  const n = TECLAS[e.keyCode]
+  if (!$("entra").hidden || !n || paginas < 2) return
+  e.preventDefault(); e.stopPropagation(); amano(n)
+}, true)
+let ultima = 0
+window.addEventListener("wheel", (e) => {
+  if (!e.deltaY || paginas < 2 || Date.now() - ultima < 500) return
+  ultima = Date.now(); amano(e.deltaY > 0 ? 1 : -1)
 })
+$("ant").addEventListener("click", () => amano(-1))
+$("sig").addEventListener("click", () => amano(1))
 
 // ---- datos ----
-let pedidos: Pedido[] | null = null, antes = "", dia = "", fallas = 0
+let pedidos: Pedido[] | null = null, antes = "", dia = "", fallas = 0, vuelta = 0
 
 function pinta(forzar = false) {
   if (!pedidos) return
@@ -174,16 +195,26 @@ function reloj() {
   const d = new Date(ahora()), h = d.getHours(), m = d.getMinutes()
   $("reloj").innerHTML = `${h % 12 || 12}:${m < 10 ? "0" : ""}${m} ${h < 12 ? "am" : "pm"}<small>${dia ? esc(diaLargo(dia)) : ""}</small>`
 }
+/** Los precios casi no cambian: se leen al entrar y cada minuto. */
+function leePrecios(sigue: () => void) {
+  pide("cocina_ajustes?select=precios&id=eq.1", null, (error, d) => {
+    const f = (d as { precios: Record<string, number> }[] | null)?.[0]
+    if (!error) ajustes = { ...AJUSTES, precios: f?.precios ?? {} }
+    if (error && !vuelta) setTimeout(() => leePrecios(sigue), 3000) // sin precios no se muestra un total equivocado
+    else sigue()
+  })
+}
 function lee() {
+  if (vuelta++ % 12 === 0 && vuelta > 1) leePrecios(() => {})
   const d = new Date(ahora() - 36 * 3600000), dos = (n: number) => (n < 10 ? "0" : "") + n
   // Solo lo que se muestra: ni telefonos ni direcciones llegan a la tele
-  pide(`cocina_pedidos?select=id,nombre,dia,hora,tipo,nota,items,st,creado,cocina_hechos(clave)&dia=gte.${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}&order=dia&limit=500`, null, (error, datos) => {
+  pide(`cocina_pedidos?select=id,nombre,dia,hora,tipo,nota,items,st,creado,envio,total,pago,cocina_hechos(clave)&dia=gte.${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}&order=dia&limit=500`, null, (error, datos) => {
     setTimeout(lee, CADA)
     fallas = error ? fallas + 1 : 0
     $("mal").hidden = fallas < 3
     $("mal").textContent = "Sin conexión. Lo que ves puede estar atrasado; se vuelve a intentar solo."
     if (error) return
-    pedidos = (datos as (Pedido & { cocina_hechos: { clave: string }[] })[]).map((o) => ({ ...o, dir: "", tel: "", envio: 0, pago: "" as const, total: null, creado: Number(o.creado), hechos: o.cocina_hechos.map((h) => h.clave) }))
+    pedidos = (datos as (Pedido & { cocina_hechos: { clave: string }[] })[]).map((o) => ({ ...o, dir: "", tel: "", envio: Number(o.envio), total: o.total == null ? null : Number(o.total), creado: Number(o.creado), hechos: o.cocina_hechos.map((h) => h.clave) }))
     pinta(); reloj()
   })
 }
@@ -193,7 +224,7 @@ function entra() {
   pide("rpc/es_cocina", "{}", (error, si) => {
     if (error) { zona.innerHTML = `<div id="vacio">No se pudo conectar (${error}).<br>Se intenta otra vez solo.</div>`; setTimeout(entra, 6000); return }
     if (!si) return pregunta("Ese código no es válido. Escríbelo otra vez.")
-    recuerda(); $("entra").hidden = true; lee()
+    recuerda(); $("entra").hidden = true; leePrecios(lee)
     // Las letras se piden hasta que hay texto: se vuelve a medir cuando ya llegaron
     for (const ms of [1200, 3500, 9000]) setTimeout(() => pinta(true), ms)
   })
