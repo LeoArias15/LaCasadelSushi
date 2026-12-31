@@ -40,7 +40,7 @@ export function Cocina({ c, carga, receta, tipo, elegir, copiar, contar, listo }
     <section aria-label="Por hacer">
       <div className="flex items-center gap-2"><Titulo kanji="仕込">Falta hacer</Titulo><Button variant="outline" onClick={copiar}><Copy /> Copiar</Button></div>
       <p className="mt-2 text-muted-foreground">
-        {c.porHacer + c.hechos ? `${c.porHacer} sushis por hacer, ${c.hechos} ya hechos. Toca uno para ver de quién es.` : "Aquí se suman solos los rollos de cada pedido."}
+        {c.porHacer + c.hechos ? `${c.porHacer} ${c.porHacer === 1 ? "sushi" : "sushis"} por hacer, ${c.hechos} ya ${c.hechos === 1 ? "hecho" : "hechos"}. Toca uno para ver de quién es.` : "Aquí se suman solos los rollos de cada pedido."}
       </p>
       <div className="my-4 grid grid-cols-2 gap-2.5">
         {tipos.map((t) => {

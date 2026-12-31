@@ -57,18 +57,18 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
   return (
     <Dialog open onOpenChange={(si) => !si && !ocupado && cerrar()}>
       <DialogContent showCloseButton={false} onInteractOutside={(e) => e.preventDefault()}
-        className="flex h-dvh max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(900px,94dvh)] sm:max-w-2xl sm:rounded-2xl data-[state=open]:slide-in-from-bottom-10">
+        className="flex h-dvh max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[min(900px,94dvh)] sm:max-w-2xl sm:rounded-2xl sm:border data-[state=open]:slide-in-from-bottom-10">
         <form onSubmit={enviar} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center gap-2 bg-tinta px-4 py-3 pt-[max(12px,env(safe-area-inset-top))] text-white">
             <DialogTitle className="flex-1 font-brocha text-2xl font-normal">{esNuevo ? "Nuevo pedido" : "Editar pedido"}</DialogTitle>
             <DialogDescription className="sr-only">Datos del cliente y productos del pedido</DialogDescription>
             <DialogClose asChild><Button type="button" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white dark:bg-transparent">Cerrar</Button></DialogClose>
           </div>
-          <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 sm:p-5">
+          <div className="grid min-h-0 flex-1 content-start gap-5 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-5">
             <div className="grid gap-1.5"><Label htmlFor="nombre">¿Para quién es?</Label><Input id="nombre" autoComplete="off" maxLength={80} value={d.nombre} list="clientes" onChange={(e) => nombrar(e.target.value)} /><datalist id="clientes">{[...clientes.values()].map((o) => <option key={o.id} value={o.nombre} />)}</datalist></div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="grid min-w-0 gap-1.5"><Label htmlFor="fdia">Día</Label><Input id="fdia" type="date" value={d.dia} onChange={(e) => pon({ dia: e.target.value })} /></div>
-              <div className="grid min-w-0 gap-1.5"><Label htmlFor="hora">Hora de entrega</Label><Input id="hora" type="time" value={d.hora} onChange={(e) => pon({ hora: e.target.value })} /></div>
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:grid-cols-3">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5"><Label htmlFor="fdia">Día</Label><Input id="fdia" type="date" value={d.dia} onChange={(e) => pon({ dia: e.target.value })} /></div>
+              <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5"><Label htmlFor="hora">Hora de entrega</Label><Input id="hora" type="time" value={d.hora} onChange={(e) => pon({ hora: e.target.value })} />{!d.hora && <span aria-hidden="true" className="solo-iphone pointer-events-none absolute bottom-2.5 left-3 text-muted-foreground">Elegir hora</span>}</div>
               <div className="col-span-2 grid gap-1.5 sm:col-span-1"><Label htmlFor="tipo">Entrega</Label>
                 <select id="tipo" className={campo} value={d.tipo} onChange={(e) => pon({ tipo: e.target.value as "r" | "d" })}><option value="r">Pasa a recoger</option><option value="d">A domicilio</option></select></div>
             </div>

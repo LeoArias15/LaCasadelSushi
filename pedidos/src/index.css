@@ -56,7 +56,13 @@
 }
 @layer base {
   * { border-color: var(--border); }
-  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-weight: 500; overflow-x: clip; }
+  /* Safari pinta la barra de estado con el fondo del body: siempre negro, como el encabezado */
+  html, body { background: var(--tinta); }
+  #root { min-height: 100dvh; background: var(--background); }
+  /* En iPhone estos campos traen un ancho propio que no respeta la columna */
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; line-height: 1.5; text-align: left; }
+  input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.5em; }
+  body { color: var(--foreground); font-family: var(--font-sans); font-weight: 500; overflow-x: clip; }
   button:not(:disabled) { cursor: pointer; }
   button { touch-action: manipulation; }
   :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
@@ -75,6 +81,10 @@
 .kanji { writing-mode: vertical-rl; background: var(--primary); color: var(--primary-foreground); font: 700 14px/1 var(--font-brocha); padding: 7px 5px; border-radius: 4px; letter-spacing: 2px; flex: none; }
 .sello { position: absolute; right: 18px; top: 50%; margin-top: -62px; width: 124px; height: 124px; border: 7px double var(--primary); border-radius: 50%; background: var(--card); color: var(--primary); display: grid; place-content: center; text-align: center; font: 700 54px/1 var(--font-brocha); z-index: 2; }
 .sello small { font: 900 13px/1 var(--font-sans); margin-top: 4px; }
+
+/* En iPhone la hora vacia se ve en blanco; los demas ya muestran --:-- */
+.solo-iphone { display: none; }
+@supports (-webkit-touch-callout: none) { .solo-iphone { display: block; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
