@@ -8,10 +8,33 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import { borrador } from "@/lib/pantalla"
-import { CAMBIOS, esGrupo, FRUTAS, llevaFruta, MENU, nuevoId, numero, PAGOS, pesos, pesosEnteros, porPersona, POR_ID, precioDe, SIN_PERSONA, sumaLineas, totalDe, type Ajustes, type Linea, type Pago, type Pedido } from "@/lib/negocio"
+import { conProteina, esGrupo, FRUTAS, llevaFruta, llevaProteina, MENU, nuevoId, numero, PAGOS, pesos, pesosEnteros, porPersona, POR_ID, precioDe, PROTEINAS, proteinas, SIN_PERSONA, TIPOS, sumaLineas, totalDe, type Ajustes, type Linea, type Pago, type Pedido, type Proteina } from "@/lib/negocio"
 
 const campo = "h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-medium"
+
+const PROTS = Object.keys(PROTEINAS) as Proteina[]
+const PARES = PROTS.flatMap((a, i) => PROTS.slice(i + 1).map((b) => [`${a}+${b}`, `½ ${PROTEINAS[a].toLowerCase()} ½ ${PROTEINAS[b].toLowerCase()}`]))
+
+/** Una lista por rollo; en los combinados, una por mitad. */
+function Proteinas({ l, cambiar }: { l: Linea; cambiar: (l: Linea) => void }) {
+  const p = POR_ID[l.p], rollos = p?.rollos
+  const lista = (nombre: string, valor: string, poner: (v: string) => void, pares: boolean) => (
+    <label key={nombre} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2 text-sm font-bold">
+      <span>{nombre}</span>
+      <select aria-label={nombre === "Proteína" ? nombre : `Proteína de ${nombre}`} className={cn(campo, valor !== "camaron" && "border-2 border-primary font-bold")} value={valor} onChange={(e) => poner(e.target.value)}>
+        {PROTS.map((k) => <option key={k} value={k}>{PROTEINAS[k]}</option>)}
+        {pares && PARES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    </label>
+  )
+  if (rollos?.length === 1 && rollos[0].length > 1) {
+    const [a, b = a] = proteinas(l, 0)
+    return <div className="grid gap-2">{rollos[0].map(([t], i) => lista(TIPOS[t], i ? b : a, (v) => cambiar(conProteina(l, 0, i ? `${a}+${v}` : `${v}+${b}`)), false))}</div>
+  }
+  return <div className="grid gap-2">{(rollos ?? [null]).map((r, j) => lista(rollos && rollos.length > 1 ? r!.map(([t]) => TIPOS[t]).join(" / ") : "Proteína", [...proteinas(l, j)].sort((x, y) => PROTS.indexOf(x) - PROTS.indexOf(y)).join("+"), (v) => cambiar(conProteina(l, j, v)), true))}</div>
+}
 
 /** Se aplica al salir del campo, para poder escribir un nombre que empieza igual que otro. */
 function NombrePersona({ nombre, cambiar }: { nombre: string; cambiar: (n: string) => boolean }) {
@@ -79,11 +102,11 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
   const agregar = (id: string, para: string) => setD((x) => {
     // Las de fruta van en renglon aparte, porque cada una puede llevar distinta
     // y lo que ya tiene nota tampoco se junta con uno normal
-    const ya = llevaFruta(POR_ID[id]) ? undefined : x.items.find((l) => l.p === id && !l.nota?.trim() && (l.quien ?? "") === para)
+    const ya = llevaFruta(POR_ID[id]) ? undefined : x.items.find((l) => l.p === id && !l.nota?.trim() && !l.prot && (l.quien ?? "") === para)
     return { ...x, items: ya ? x.items.map((l) => (l === ya ? { ...l, n: l.n + 1 } : l)) : [...x.items, { id: nuevoId(), p: id, n: 1, f: "", ...(para && { quien: para }) }] }
   })
   const cambia = (id: string, c: Partial<Linea>) => setD((x) => ({ ...x, items: x.items.map((l) => (l.id === id ? { ...l, ...c } : l)) }))
-  const separar = (id: string) => setD((x) => ({ ...x, items: x.items.flatMap((l) => (l.id === id ? [{ ...l, n: l.n - 1 }, { ...l, id: nuevoId(), n: 1, nota: "" }] : [l])) }))
+  const separar = (id: string) => setD((x) => ({ ...x, items: x.items.flatMap((l) => (l.id === id ? [{ ...l, n: l.n - 1 }, { ...l, id: nuevoId(), n: 1, nota: "", prot: undefined }] : [l])) }))
   const suma = (id: string, n: number) => setD((x) => ({ ...x, items: x.items.map((l) => (l.id === id ? { ...l, n: l.n + n } : l)).filter((l) => l.n > 0) }))
 
   async function enviar(e: FormEvent) {
@@ -110,14 +133,9 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
                       <option value="">Elige la fruta</option>{FRUTAS.map((f) => <option key={f}>{f}</option>)}
                     </select>
                   )}
-                  <Input aria-label={`Nota de ${POR_ID[l.p]?.nombre}`} placeholder="Nota: surimi, pollo, sin pepino…" autoComplete="off" maxLength={120} value={l.nota ?? ""} onChange={(e) => cambia(l.id, { nota: e.target.value })} />
+                  {llevaProteina(POR_ID[l.p]) && <Proteinas l={l} cambiar={(n) => setD((x) => ({ ...x, items: x.items.map((y) => (y.id === l.id ? n : y)) }))} />}
+                  <Input aria-label={`Nota de ${POR_ID[l.p]?.nombre}`} placeholder="Nota: sin pepino, sin alga…" autoComplete="off" maxLength={120} value={l.nota ?? ""} onChange={(e) => cambia(l.id, { nota: e.target.value })} />
                   <div className="flex flex-wrap gap-2">
-                    {POR_ID[l.p]?.rollos && CAMBIOS.map((t) => {
-                      const partes = (l.nota ?? "").split(",").map((s) => s.trim()).filter(Boolean)
-                      const puesto = partes.some((s) => s.toLowerCase() === t.toLowerCase())
-                      return <button key={t} type="button" aria-pressed={puesto} className="min-h-11 rounded-full border px-4 font-bold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                        onClick={() => cambia(l.id, { nota: (puesto ? partes.filter((s) => s.toLowerCase() !== t.toLowerCase()) : [...partes, t]).join(", ") })}>{t}</button>
-                    })}
                     {l.n > 1 && <Button type="button" variant="ghost" className="underline" onClick={() => separar(l.id)}>Separar uno</Button>}
                   </div>
                 </div>

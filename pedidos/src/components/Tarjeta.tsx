@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { avisoHora, cuantas, esGrupo, hora12, ligaMapa, ligaWhatsApp, nombrePieza, PAGOS, pesos, piezas, porPersona, SIN_PERSONA, sumaLineas, totalDe, type Ajustes, type Pago, type Pedido, type Pieza } from "@/lib/negocio"
+import { avisoHora, cuantas, esGrupo, etiquetas, guarniciones, hora12, ligaMapa, ligaWhatsApp, nombrePieza, PAGOS, pesos, piezas, porPersona, SIN_PERSONA, sumaLineas, totalDe, type Ajustes, type Pago, type Pedido, type Pieza } from "@/lib/negocio"
 
 export interface Acciones {
   marcar: (o: Pedido, clave: string, si: boolean) => void
@@ -26,7 +26,10 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
   const ps = piezas(o)
   const hay = cuantas(ps)
   const hechos = cuantas(ps.filter((x) => x.hecho))
-  const completo = hay > 0 && hechos === hay
+  const guars = guarniciones(o)
+  const sinGuar = guars.filter((g) => !g.hecho).length
+  const completo = hay > 0 && hechos === hay && !sinGuar
+  const falta = [hay > hechos && String(hay - hechos), sinGuar > 0 && (guars.length > 1 ? `${sinGuar} guarniciones` : "la guarnición")].filter(Boolean).join(" y ")
   const aviso = avisoHora(o, ahora)
   const wa = o.st !== "c" ? ligaWhatsApp(o, ajustes, completo) : null
   // Si cambio un precio despues de entregar, no se muestran subtotales que ya no suman
@@ -42,10 +45,20 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
               <motion.span className="absolute top-1/2 left-0 h-0.5 w-full origin-left bg-current" initial={false} animate={{ scaleX: x.hecho ? 1 : 0 }} transition={{ duration: 0.25 }} />
             </span>
             {x.producto.juntos && <span className={cn("shrink-0 rounded-lg border-2 px-2 text-xl leading-snug tabular-nums", x.hecho ? "border-border" : "border-primary")}><span className="sr-only">{x.cantidad} piezas</span><span aria-hidden="true">×{x.cantidad}</span></span>}
-            {x.nota && <span className="min-w-0 rounded-lg bg-primary px-2 py-0.5 text-sm text-primary-foreground wrap-anywhere">{x.nota}</span>}
+            {etiquetas(x).length > 0 && <span className="flex min-w-0 flex-wrap gap-1.5">{etiquetas(x).map((e) => <span key={e} className="min-w-0 rounded-lg bg-primary px-2 py-0.5 text-sm text-primary-foreground wrap-anywhere">{e}</span>)}</span>}
             {x.producto.id === "charola" && <span className="ml-auto text-[13px] font-medium text-muted-foreground">Charola</span>}
           </button>
   )
+  const guarnicion = (quien: string) => {
+    const g = guars.find((x) => x.quien === quien)
+    return g && (
+      <button aria-pressed={g.hecho} disabled={o.st !== "p"} onClick={() => a.marcar(o, g.clave, !g.hecho)}
+        className={cn("flex min-h-11 items-center gap-2.5 rounded-xl border-2 border-dashed px-3.5 py-2 text-left font-bold transition-colors disabled:opacity-60", g.hecho ? "text-muted-foreground" : "border-aguacate")}>
+        <span className={cn("grid size-6 shrink-0 place-items-center rounded-lg border-2", g.hecho ? "border-marca bg-marca text-marca-texto" : "border-aguacate")}>{g.hecho && <Check className="size-4" strokeWidth={3.5} />}</span>
+        {g.hecho ? "Guarnición lista" : "Guarnición"}
+      </button>
+    )
+  }
   return (
     <motion.article layout="position"
       initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(orden, 8) * 0.06, type: "spring", stiffness: 220, damping: 24 } }}
@@ -61,7 +74,7 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
         <span className="shrink-0 text-xl leading-tight font-bold">{hora12(o.hora)}</span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <Badge className="bg-rosa px-2.5 text-[13px] font-bold text-foreground">{o.st === "e" ? "Entregado" : o.st === "c" ? "Cancelado" : completo ? "Listo para entregar" : `${hechos} de ${hay} hechos`}</Badge>
+        <Badge className="bg-rosa px-2.5 text-[13px] font-bold text-foreground">{o.st === "e" ? "Entregado" : o.st === "c" ? "Cancelado" : completo ? "Listo para entregar" : hechos === hay ? "Falta guarnición" : `${hechos} de ${hay} hechos`}</Badge>
         {aviso && <Badge className={cn("px-2.5 text-[13px] font-bold", aviso.tarde ? "bg-[#b8232b] text-white" : "bg-primary text-primary-foreground")}><Clock /> {aviso.texto}</Badge>}
         {o.tipo === "d" ? <><Bike className="size-4.5" /> A domicilio</> : <><Store className="size-4.5" /> Pasa a recoger</>}
       </div>
@@ -80,14 +93,14 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
               <div key={g.quien}>
                 <div className="mb-1.5 flex items-baseline gap-2">
                   <h4 className="min-w-0 flex-1 font-bold wrap-anywhere">{g.quien || SIN_PERSONA}</h4>
-                  <span className="shrink-0 text-sm text-muted-foreground">{van === son ? "Listo" : `${van} de ${son}`}{cuadra && `, ${pesos(sumaLineas(o.items.filter((l) => (l.quien ?? "") === g.quien), ajustes))}`}</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">{van === son ? (guars.find((x) => x.quien === g.quien)?.hecho ? "Listo" : "Falta guarnición") : `${van} de ${son}`}{cuadra && `, ${pesos(sumaLineas(o.items.filter((l) => (l.quien ?? "") === g.quien), ajustes))}`}</span>
                 </div>
-                <div className="grid gap-2">{g.cosas.map(boton)}</div>
+                <div className="grid gap-2">{g.cosas.map(boton)}{guarnicion(g.quien)}</div>
               </div>
             )
           })}
         </div>
-      ) : <div className="my-3 grid gap-2">{ps.map(boton)}</div>}
+      ) : <div className="my-3 grid gap-2">{ps.map(boton)}{guarnicion("")}</div>}
       {o.nota && <p className="mb-3 whitespace-pre-wrap wrap-anywhere"><b>Nota:</b> {o.nota}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-xl">{pesos(totalDe(o, ajustes))}</b>
@@ -98,7 +111,7 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
           {o.st === "p" ? (
             <>
               <Button variant="outline" onClick={() => a.editar(o)}><Pencil /> Editar</Button>
-              <Confirma pide={!completo} pregunta={`Faltan ${hay - hechos}, ¿entregar?`} hace={() => a.entregar(o)}>Entregar</Confirma>
+              <Confirma pide={!completo} pregunta={`Falta ${falta}, ¿entregar?`} hace={() => a.entregar(o)}>Entregar</Confirma>
             </>
           ) : (
             <Button variant="outline" disabled={sellado} onClick={() => a.regresar(o)}>Regresar a pendientes</Button>

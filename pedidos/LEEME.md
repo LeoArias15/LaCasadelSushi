@@ -34,6 +34,9 @@ En el celular: menú del navegador > **Agregar a pantalla de inicio**. La app ne
 - **Combinado:** medio rollo de cada tipo. **Charola:** 1 California, 1 Empanizado, 1 Philadelphia y 1 de Frutas.
 - **Placas:** una por cada Philadelphia o Frutas, media en los combinados. Las que tienes listas bajan al palomear el sushi.
 - **Salsa:** una tanda rinde 25 sushis. La charola cuenta como 4. Yakimeshi, primaveras y Bola Gohan no cuentan. Se redondea hacia arriba a media tanda y lo que tienes baja al entregar.
+- **Bases:** California lleva el alga por fuera; los demás, por dentro. "Sin alga" en la nota se cuenta aparte. Los combinados y mitad y mitad suman medio.
+- **Proteína:** todo es de camarón salvo que se elija otra en el artículo.
+- **Guarnición:** una por pedido, o por persona en los de grupo.
 - **Madrugada:** una entrega antes de las 5 am cuenta como del final de esa noche.
 - **Total entregado:** queda fijo aunque después cambies precios.
 

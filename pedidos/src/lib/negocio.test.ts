@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, corte, csv, ligaWhatsApp, porHora, resumenTexto, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
+import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, conProteina, corte, csv, guarniciones, ligaWhatsApp, porBase, porHora, resumenTexto, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
 
 const pedido = (p: Partial<Pedido>, ids: string[]): Pedido => ({
   id: "x", nombre: "Ana", dia: "2026-12-31", hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", st: "p", total: null, creado: 0, hechos: [],
@@ -70,6 +70,27 @@ describe("cuentas", () => {
     expect(calcula([o(6, ["a-x6"])], {}, RECETA).otros).toEqual({})
     expect(calcula([o(8, ["a-x6"])], {}, RECETA).otros).toEqual({ "Primavera sencillo": 8 })
     expect(resumenTexto("2026-12-31", [o(6)], calcula([o(6)], {}, RECETA))).toContain("6 Primavera sencillo, California, California")
+  })
+  it("base y proteina", () => {
+    const l = (p: string, x = {}) => ({ id: p, p, n: 1, f: "", ...x })
+    const r = porBase([
+      pedido({ items: [l("cal"), l("emp", { nota: "Sin alga, zanahoria" }), l("charola", { nota: "Pollo" }), l("cal-emp")] }, []),
+      pedido({ items: [l("charola", { prot: { 0: "camaron+surimi", 1: "camaron+surimi", 2: "camaron", 3: "camaron" } }), l("cal-phi", { prot: { 0: "surimi+camaron" } }), l("gohan", { nota: "Pollo" })] }, []),
+      pedido({ st: "c" }, ["charola"]),
+    ])
+    expect(r.bases).toEqual({ fuera: { camaron: 2, surimi: 1, pollo: 1 }, dentro: { camaron: 3.5, surimi: 0.5, pollo: 3 }, sin: { camaron: 1, surimi: 0, pollo: 0 } })
+    expect(r.gohan).toEqual({ camaron: 0, surimi: 0, pollo: 1 })
+    expect(porBase([pedido({ items: [l("charola", { nota: "solo el California con surimi" })] }, [])]).bases.dentro.camaron).toBe(3)
+    expect(porBase([pedido({ nombre: "Eva", nota: "Medio california surimi" }, ["charola"])]).revisar).toEqual(["Eva"])
+    const c = conProteina(l("charola", { nota: "Surimi, Sin pepino" }), 2, "camaron")
+    expect(c).toMatchObject({ nota: "Sin pepino", prot: { 0: "surimi", 1: "surimi", 2: "camaron", 3: "surimi" } })
+    expect(conProteina(l("cal", { nota: "Surimi" }), 0, "camaron")).toEqual({ id: "cal", p: "cal", n: 1, f: "", nota: "" })
+    expect(decodeURIComponent(ligaWhatsApp(pedido({ tel: "3312345678", items: [c] }, []), AJUSTES, false)!)).toContain("1 Charola surtida (California surimi, Empanizado surimi, Frutas surimi, Sin pepino)")
+  })
+  it("guarnicion por pedido y por persona", () => {
+    expect(guarniciones(pedido({ hechos: ["guarnicion"] }, ["cal"]))).toEqual([{ quien: "", clave: "guarnicion", hecho: true }])
+    const g = pedido({ hechos: ["guarnicion:Ana"], items: [{ id: "a", p: "cal", n: 1, f: "", quien: "Luis" }, { id: "b", p: "phi", n: 1, f: "", quien: "Ana" }, { id: "c", p: "phi", n: 1, f: "", quien: "Luis" }] }, [])
+    expect(guarniciones(g).map((x) => [x.quien, x.hecho])).toEqual([["Luis", false], ["Ana", true]])
   })
   it("totales, piezas y dia inicial", () => {
     expect(totalDe(pedido({ tipo: "d", envio: 30 }, ["charola"]), AJUSTES)).toBe(520)

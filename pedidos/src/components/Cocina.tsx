@@ -4,11 +4,11 @@ import { NumberTicker } from "@/components/magicui/number-ticker"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { usePantallaEncendida } from "@/lib/pantalla"
-import { medios, TIPOS, type Cuentas, type Receta, type Tipo } from "@/lib/negocio"
+import { BASES, medios, MENU, PROTEINAS, TIPOS, type Base, type Cuentas, type porBase, type Proteina, type Receta, type Tipo } from "@/lib/negocio"
 import { Rollo, Titulo } from "./Rollo"
 
 interface Props {
-  c: Cuentas; cambios: { nombre: string; nota: string; n: number }[]; carga: { hora: string; n: number }[]; receta: Receta; tipo: Tipo | null; listo: boolean
+  c: Cuentas; base: ReturnType<typeof porBase>; guar: { faltan: number; son: number }; cambios: { nombre: string; nota: string; n: number }[]; carga: { hora: string; n: number }[]; receta: Receta; tipo: Tipo | null; listo: boolean
   elegir: (t: Tipo) => void; copiar: () => void; contar: (que: "placas" | "salsa", paso: number) => void
 }
 
@@ -25,11 +25,14 @@ function Contador({ titulo, ayuda, valor, menos, mas, sufijo, listo }: { titulo:
   )
 }
 
-export function Cocina({ c, cambios, carga, receta, tipo, elegir, copiar, contar, listo }: Props) {
+export function Cocina({ c, base, guar, cambios, carga, receta, tipo, elegir, copiar, contar, listo }: Props) {
   const tipos = (Object.keys(TIPOS) as Tipo[]).filter((t) => t !== "M" || c.total.M)
+  const prots = Object.keys(PROTEINAS) as Proteina[]
+  const suma = (r: Record<Proteina, number>) => prots.reduce((s, p) => s + r[p], 0)
+  const filas = (Object.keys(BASES) as Base[]).filter((b) => b !== "sin" || suma(base.bases.sin))
   const pantalla = usePantallaEncendida()
   const mayor = Math.max(1, ...carga.map((x) => x.n))
-  const otros = Object.entries(c.otros)
+  const otros = MENU.filter((p) => c.otrosTotal[p.nombre])
   const taza = (n: number) => String(Math.round(n * 100) / 100)
   const tazas = (n: number) => (n * c.tandas === 1 ? "taza" : "tazas")
   const mezcla = [
@@ -62,7 +65,41 @@ export function Cocina({ c, cambios, carga, receta, tipo, elegir, copiar, contar
           )
         })}
       </div>
-      {otros.length > 0 && <p><b>También faltan:</b> {otros.map(([k, v]) => `${v} ${k}`).join(", ")}</p>}
+      {otros.length > 0 && (
+        <div className="mb-3.5 grid grid-cols-2 gap-2.5">
+          {otros.map((p) => {
+            const f = c.otros[p.nombre] ?? 0
+            const det = p.id === "gohan" ? prots.filter((k) => base.gohan[k]).map((k) => `${medios(base.gohan[k])} ${PROTEINAS[k].toLowerCase()}`).join(", ") : ""
+            return (
+              <div key={p.id} className={cn("rounded-2xl border-2 border-foreground/15 p-3", !f && "opacity-60")}>
+                <NumberTicker value={f} className="font-brocha text-4xl leading-none" />
+                <b className="mt-1.5 block leading-tight">{p.nombre}</b>
+                <small className="block text-[13px] text-muted-foreground">de {c.otrosTotal[p.nombre]} en total</small>
+                {det && <small className="block text-[13px] text-muted-foreground">{det}</small>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div className="mb-3.5 rounded-2xl bg-muted p-4">
+        <h3 className="mb-2 text-lg font-bold">Bases y proteína por hacer</h3>
+        <table className="w-full table-fixed text-center tabular-nums">
+          <thead className="text-[13px] text-muted-foreground"><tr><th className="w-[34%] text-left font-medium">Base</th>{prots.map((p) => <th key={p} className="font-medium">{PROTEINAS[p]}</th>)}<th className="font-medium">Total</th></tr></thead>
+          <tbody>
+            {filas.map((b) => (
+              <tr key={b} className="border-t border-foreground/15">
+                <th className="py-2 pr-1 text-left leading-tight font-bold">{BASES[b]}{b === "fuera" && <small className="block text-[13px] font-medium text-muted-foreground">California</small>}</th>
+                {prots.map((p) => <td key={p} className={cn("text-xl font-bold", !base.bases[b][p] && "text-muted-foreground opacity-50")}>{medios(base.bases[b][p])}</td>)}
+                <td className="font-brocha text-3xl text-primary">{medios(suma(base.bases[b]))}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-foreground/30"><th className="py-2 text-left">Total</th>{prots.map((p) => <td key={p} className="text-xl font-bold">{medios(filas.reduce((s, b) => s + base.bases[b][p], 0))}</td>)}<td className="font-brocha text-3xl">{medios(filas.reduce((s, b) => s + suma(base.bases[b]), 0))}</td></tr>
+          </tbody>
+        </table>
+        <p className="mt-1 text-sm text-muted-foreground">½ es medio rollo, de un combinado o mitad y mitad.</p>
+        {base.revisar.length > 0 && <p className="mt-2 rounded-xl bg-rosa p-3 text-sm"><b>Revisa {base.revisar.join(", ")}:</b> la proteína está en la nota general y aquí cuenta como camarón. Toca Editar y elígela en el artículo.</p>}
+      </div>
+      {guar.son > 0 && <p className="mb-3.5 flex items-center gap-2.5 rounded-2xl border-2 border-dashed border-aguacate p-4"><NumberTicker value={guar.faltan} className="font-brocha text-4xl leading-none" /> <span>{guar.faltan === 1 ? "guarnición por hacer" : "guarniciones por hacer"}, de {guar.son} en total</span></p>}
 
       {cambios.length > 0 && (
         <div className="mt-3.5 rounded-2xl border-2 border-primary p-4.5">

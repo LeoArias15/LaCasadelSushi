@@ -16,8 +16,12 @@ export interface Producto {
   juntos?: boolean
 }
 /** nota: cambio pedido para ese articulo (surimi, pollo, sin pepino...). */
-export interface Linea { id: string; p: string; n: number; f: string; nota?: string; /** Persona, en pedidos de grupo. */ quien?: string }
-export const CAMBIOS = ["Surimi", "Pollo"]
+export interface Linea { id: string; p: string; n: number; f: string; nota?: string; /** Persona, en pedidos de grupo. */ quien?: string
+  /** Proteina por rollo de la unidad: {"0":"surimi"} o mitad y mitad {"0":"camaron+surimi"}. En combinados, una por mitad. */
+  prot?: Record<string, string> }
+export type Proteina = "camaron" | "surimi" | "pollo"
+export const PROTEINAS: Record<Proteina, string> = { camaron: "Camarón", surimi: "Surimi", pollo: "Pollo" }
+const PROTS = Object.keys(PROTEINAS) as Proteina[]
 export interface Pedido {
   id: string; nombre: string; dia: string; hora: string; tipo: "r" | "d"
   dir: string; tel: string; envio: number; nota: string; pago: Pago
@@ -30,7 +34,7 @@ export interface Conteo { v: number; u: number }
 export type Existencias = Partial<Record<"placas" | "salsa", Conteo>>
 export interface Receta { rinde: number; soya: number; agua: number; limones: number; chiles: number }
 export interface Ajustes { precios: Record<string, number>; ocultos: string[]; receta: Receta }
-export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fruta: string; nota: string; quien: string; cantidad: number; hecho: boolean }
+export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fruta: string; nota: string; quien: string; cantidad: number; hecho: boolean; prot: Proteina[] }
 
 export const TIPOS: Record<Tipo, string> = { C: "California", E: "Empanizado", P: "Philadelphia", F: "Frutas", M: "Camarón" }
 export const FRUTAS = ["Fresa", "Aguacate", "Plátano macho", "Mixto"]
@@ -65,6 +69,41 @@ export const POR_ID: Record<string, Producto | undefined> = Object.fromEntries(M
 export const llevaFruta = (p?: Producto) => !!p?.rollos?.some((r) => r.some(([t]) => t === "F"))
 export const precioDe = (id: string, a: Ajustes) => a.precios[id] ?? POR_ID[id]?.precio ?? 0
 
+export const llevaProteina = (p?: Producto) => !!p?.rollos || p?.id === "gohan"
+const plano = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const APODOS: Record<Tipo, RegExp> = { C: /california/, E: /empanizad/, P: /philadelphia|filadelfia/, F: /fruta/, M: /rollo de camaron/ }
+const nombradas = (nota: string) => PROTS.filter((k) => new RegExp(`(?<!sin )${k}`).test(plano(nota)))
+
+/** Una proteina, o dos si va mitad y mitad. Todo es de camaron salvo que se elija otra o lo diga la nota del articulo. */
+export function proteinas(l: Linea, j: number): Proteina[] {
+  const rollos = POR_ID[l.p]?.rollos
+  const elegida = l.prot?.[j]?.split("+").filter((x): x is Proteina => x in PROTEINAS)
+  if (elegida?.length) return elegida
+  const nota = plano(l.nota ?? "")
+  if (rollos && rollos.length > 1) {
+    // "solo el California con surimi" no cambia los otros rollos de la charola
+    const citados = (Object.keys(APODOS) as Tipo[]).filter((t) => APODOS[t].test(nota))
+    if (citados.length && !rollos[j].some(([t]) => citados.includes(t))) return ["camaron"]
+  }
+  const n = nombradas(nota)
+  return n.length ? n.slice(0, 2) : ["camaron"]
+}
+/** Fija la proteina de un rollo y quita de la nota la palabra suelta que ya sobra. */
+export function conProteina(l: Linea, j: number, valor: string): Linea {
+  const todas = (POR_ID[l.p]?.rollos ?? [null]).map((_, k) => (k === j ? valor : proteinas(l, k).join("+")))
+  const nota = (l.nota ?? "").split(",").map((s) => s.trim()).filter((s) => s && !(PROTS as string[]).includes(plano(s))).join(", ")
+  const { prot: _p, ...resto } = l
+  return { ...resto, nota, ...(todas.some((v) => v !== "camaron" && v !== "camaron+camaron") && { prot: Object.fromEntries(todas.map((v, k) => [k, v])) }) }
+}
+const textoProt = (p: Proteina[], rollo?: Mitades) => {
+  if (p.every((x) => x === p[0])) return p[0] === "camaron" ? "" : PROTEINAS[p[0]]
+  return rollo && rollo.length > 1 ? rollo.map(([t], i) => `${TIPOS[t]} ${PROTEINAS[p[i] ?? p[0]].toLowerCase()}`).join(", ") : p.map((x) => `½ ${PROTEINAS[x].toLowerCase()}`).join(" ")
+}
+/** La nota sin "Surimi" o "Pollo" sueltos, que ya salen como proteina. */
+const notaSola = (nota: string) => nota.split(",").map((s) => s.trim()).filter((s) => s && !["surimi", "pollo"].includes(plano(s))).join(", ")
+/** Lo que cambia en una pieza: proteina distinta y nota. */
+export const etiquetas = (x: Pieza) => [llevaProteina(x.producto) ? textoProt(x.prot, x.rollo) : "", llevaProteina(x.producto) ? notaSola(x.nota) : x.nota].filter(Boolean)
+
 export function piezas(o: Pick<Pedido, "items" | "st" | "hechos">): Pieza[] {
   return o.items.flatMap((l) => {
     const producto = POR_ID[l.p]
@@ -73,12 +112,12 @@ export function piezas(o: Pick<Pedido, "items" | "st" | "hechos">): Pieza[] {
     if (producto.juntos) {
       // La cantidad va en la clave: si despues piden mas, vuelve a quedar pendiente
       const clave = `${l.id}-x${l.n}`
-      return [{ ...comun, clave, rollo: undefined, cantidad: l.n, hecho: o.st === "e" || o.hechos.includes(clave) }]
+      return [{ ...comun, clave, prot: [], rollo: undefined, cantidad: l.n, hecho: o.st === "e" || o.hechos.includes(clave) }]
     }
     return Array.from({ length: l.n }, (_, i) =>
       (producto.rollos ?? [undefined]).map((rollo, j) => {
         const clave = `${l.id}-${i}-${j}`
-        return { ...comun, clave, rollo, cantidad: 1, hecho: o.st === "e" || o.hechos.includes(clave) }
+        return { ...comun, clave, rollo, prot: llevaProteina(producto) ? proteinas(l, j) : [], cantidad: 1, hecho: o.st === "e" || o.hechos.includes(clave) }
       })
     ).flat()
   })
@@ -94,7 +133,10 @@ export function nombrePieza(x: Pieza) {
 }
 
 const textoLinea = (l: Linea) => {
-  const extra = [l.f.toLowerCase(), l.nota?.trim()].filter(Boolean).join(", ")
+  const p = POR_ID[l.p], van = llevaProteina(p)
+  const cada = van ? (p?.rollos ?? [undefined]).map((r, j) => ({ r, t: textoProt(proteinas(l, j), r) })) : []
+  const prot = cada.every((x) => x.t === cada[0].t) ? cada[0]?.t : cada.filter((x) => x.t).map((x) => `${x.r?.map(([t]) => TIPOS[t]).join("/")} ${x.t.toLowerCase()}`).join(", ")
+  const extra = [l.f.toLowerCase(), prot, van ? notaSola(l.nota ?? "") : l.nota?.trim()].filter(Boolean).join(", ")
   return `${l.n} ${POR_ID[l.p]?.nombre ?? l.p}${extra ? ` (${extra})` : ""}`
 }
 /** Junta por persona, en el orden en que se capturaron. Sin persona queda en "". */
@@ -111,15 +153,43 @@ const textoItems = (items: Linea[], sep: string) => esGrupo(items)
 /** Piezas pendientes que llevan un cambio, juntas las que son iguales. */
 export function conCambios(pedidos: Pedido[]) {
   const m = new Map<string, { nombre: string; nota: string; n: number }>()
-  for (const o of pedidos) if (o.st === "p") for (const x of piezas(o)) if (x.nota && !x.hecho) {
-    const nombre = nombrePieza(x), k = `${nombre}|${x.nota.toLowerCase()}`, y = m.get(k)
+  for (const o of pedidos) if (o.st === "p") for (const x of piezas(o)) if (etiquetas(x).length && !x.hecho) {
+    const nota = etiquetas(x).join(", "), nombre = nombrePieza(x), k = `${nombre}|${nota.toLowerCase()}`, y = m.get(k)
     if (y) y.n += x.cantidad
-    else m.set(k, { nombre, nota: x.nota, n: x.cantidad })
+    else m.set(k, { nombre, nota, n: x.cantidad })
   }
   return [...m.values()]
 }
 
 export const sumaLineas = (items: Linea[], a: Ajustes) => items.reduce((s, l) => s + precioDe(l.p, a) * l.n, 0)
+
+export type Base = "dentro" | "fuera" | "sin"
+export const BASES: Record<Base, string> = { dentro: "Alga por dentro", fuera: "Alga por fuera", sin: "Sin alga" }
+/** Rollos pendientes por base y proteina. Los combinados y mitad y mitad suman medio en cada lado. */
+export function porBase(pedidos: Pedido[]) {
+  const nada = () => ({ camaron: 0, surimi: 0, pollo: 0 }) as Record<Proteina, number>
+  const r = { bases: { dentro: nada(), fuera: nada(), sin: nada() } as Record<Base, Record<Proteina, number>>, gohan: nada(), revisar: [] as string[] }
+  for (const o of pedidos) {
+    if (o.st !== "p") continue
+    for (const x of piezas(o)) {
+      if (x.hecho || !x.prot.length) continue
+      if (!x.rollo) { for (const p of x.prot) r.gohan[p] += 1 / x.prot.length; continue }
+      const mitades = x.rollo.length === 1 && x.prot.length > 1 ? x.prot.map((p) => [x.rollo![0][0], 0.5, p] as const) : x.rollo.map(([t, n], i) => [t, n, x.prot[i] ?? x.prot[0]] as const)
+      for (const [t, n, p] of mitades) r.bases[/sin alga/.test(plano(x.nota)) ? "sin" : t === "C" ? "fuera" : "dentro"][p] += n
+    }
+    // La nota general no dice a que rollo va: se avisa en vez de adivinar
+    if (nombradas(o.nota).length && !o.items.some((l) => l.prot || nombradas(l.nota ?? "").length)) r.revisar.push(o.nombre)
+  }
+  return r
+}
+
+/** Una guarnicion por pedido, o por persona si es de grupo. Se guarda junto con las piezas hechas. */
+export function guarniciones(o: Pick<Pedido, "items" | "st" | "hechos">) {
+  return porPersona(o.items).map(({ quien }) => {
+    const clave = quien ? `guarnicion:${quien}` : "guarnicion"
+    return { quien, clave, hecho: o.st === "e" || o.hechos.includes(clave) }
+  })
+}
 
 /** Al entregar se congela el total, para que cambiar precios despues no altere la venta. */
 export function totalDe(o: Pick<Pedido, "items" | "st" | "total" | "tipo" | "envio">, a: Ajustes) {
@@ -132,13 +202,14 @@ const queda = (c: Conteo | undefined, usado: number) => (c ? Math.max(0, c.v - (
 export function calcula(pedidos: Pedido[], ex: Existencias, receta: Receta) {
   const c = {
     total: {} as Partial<Record<Tipo, number>>, falta: {} as Partial<Record<Tipo, number>>,
-    frutas: {} as Record<string, number>, otros: {} as Record<string, number>,
+    frutas: {} as Record<string, number>, otros: {} as Record<string, number>, otrosTotal: {} as Record<string, number>,
     placasFaltan: 0, placasUsadas: 0, sushisPorEntregar: 0, sushisEntregados: 0, porHacer: 0, hechos: 0,
   }
   for (const o of pedidos) {
     const vivo = o.st !== "c"
     for (const x of piezas(o)) {
       if (!x.rollo) {
+        if (vivo) c.otrosTotal[x.producto.nombre] = (c.otrosTotal[x.producto.nombre] ?? 0) + x.cantidad
         if (vivo && !x.hecho) c.otros[x.producto.nombre] = (c.otros[x.producto.nombre] ?? 0) + x.cantidad
         continue
       }
@@ -244,12 +315,18 @@ export function diaInicial(pedidos: Pedido[], ahora = new Date()) {
 
 export function resumenTexto(dia: string, pedidos: Pedido[], c: Cuentas) {
   const pen = pedidos.filter((o) => o.st === "p").sort(porHora)
+  const base = porBase(pedidos)
   const frutas = Object.entries(c.frutas).map(([k, v]) => `${medios(v)} ${k.toLowerCase()}`).join(", ")
   return [
     `FALTA HACER, ${diaLargo(dia)}`,
     ...(Object.keys(TIPOS) as Tipo[]).filter((t) => c.falta[t]).map((t) => `${TIPOS[t]}: ${medios(c.falta[t]!)}${t === "F" ? ` (${frutas})` : ""}`),
     ...Object.entries(c.otros).map(([k, v]) => `${k}: ${v}`),
+    ...(Object.keys(BASES) as Base[]).flatMap((b) => {
+      const f = PROTS.filter((p) => base.bases[b][p]).map((p) => `${medios(base.bases[b][p])} ${PROTEINAS[p].toLowerCase()}`)
+      return f.length ? [`${BASES[b]}: ${f.join(", ")}`] : []
+    }),
+    `Guarniciones por hacer: ${pen.flatMap(guarniciones).filter((g) => !g.hecho).length}`,
     `Placas por hacer: ${c.placasPorHacer}`, `Tandas de salsa por hacer: ${medios(c.tandas)}`, "", "PEDIDOS",
-    ...pen.map((o) => `${hora12(o.hora)} ${o.nombre}: ${porPersona(piezas(o).filter((x) => !x.hecho)).map((g) => (g.quien ? `\n   ${g.quien}: ` : "") + g.cosas.map((x) => conCantidad(x) + (x.nota ? ` [${x.nota}]` : "")).join(", ")).join("") || "listo"}${o.nota ? ` | Nota: ${o.nota}` : ""}`),
+    ...pen.map((o) => `${hora12(o.hora)} ${o.nombre}: ${porPersona(piezas(o).filter((x) => !x.hecho)).map((g) => (g.quien ? `\n   ${g.quien}: ` : "") + g.cosas.map((x) => conCantidad(x) + (etiquetas(x).length ? ` [${etiquetas(x).join(", ")}]` : "")).join(", ")).join("") || (guarniciones(o).every((g) => g.hecho) ? "listo" : "falta guarnición")}${o.nota ? ` | Nota: ${o.nota}` : ""}`),
   ].join("\n")
 }

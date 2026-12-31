@@ -10,7 +10,7 @@ import { Formulario } from "@/components/Formulario"
 import { Pedidos, type Filtro } from "@/components/Pedidos"
 import { Precios } from "@/components/Precios"
 import { almacen, enlace, sb, type Datos } from "@/lib/datos"
-import { calcula, cargaPorHora, conCambios, diaInicial, nuevoId, resumenTexto, totalDe, type Ajustes, type Pedido, type Tipo } from "@/lib/negocio"
+import { calcula, cargaPorHora, conCambios, diaInicial, guarniciones, nuevoId, porBase, resumenTexto, totalDe, type Ajustes, type Pedido, type Tipo } from "@/lib/negocio"
 import { borrador, useAhora } from "@/lib/pantalla"
 import { useDatos } from "@/lib/useDatos"
 import { cn } from "@/lib/utils"
@@ -36,6 +36,8 @@ export function App() {
   const { ajustes } = datos
   const delDia = useMemo(() => datos.pedidos.filter((o) => o.dia === dia), [datos.pedidos, dia])
   const c = useMemo(() => calcula(delDia, datos.existencias[dia] ?? {}, ajustes.receta), [delDia, datos.existencias, dia, ajustes.receta])
+  const guars = delDia.filter((o) => o.st !== "c").flatMap(guarniciones)
+  const guar = { faltan: guars.filter((g) => !g.hecho).length, son: guars.length }
   const vivos = delDia.filter((o) => o.st !== "c")
   const suma = (l: Pedido[]) => l.reduce((s, o) => s + totalDe(o, ajustes), 0)
 
@@ -94,7 +96,7 @@ export function App() {
         {vista === "precios" ? <Precios ajustes={ajustes} cambiar={ajustar} listo={listo} /> : vista === "corte" ? <Corte dia={dia} pedidos={delDia} ajustes={ajustes} /> : (
           <div className="grid gap-9 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
             <div className={cn("min-w-0", vista !== "cocina" && "max-lg:hidden")}>
-              <Cocina c={c} cambios={conCambios(delDia)} carga={cargaPorHora(delDia)} receta={ajustes.receta} tipo={tipo} listo={listo} copiar={copiar} contar={contar}
+              <Cocina c={c} base={porBase(delDia)} guar={guar} cambios={conCambios(delDia)} carga={cargaPorHora(delDia)} receta={ajustes.receta} tipo={tipo} listo={listo} copiar={copiar} contar={contar}
                 elegir={(t) => { const n = tipo === t ? null : t; setTipo(n); setFiltro("p"); if (n && innerWidth < 1024) ver("pedidos") }} />
             </div>
             <div className={cn("min-w-0", vista !== "pedidos" && "max-lg:hidden")}>
