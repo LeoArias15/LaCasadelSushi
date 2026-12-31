@@ -10,7 +10,7 @@ import { Formulario } from "@/components/Formulario"
 import { Pedidos, type Filtro } from "@/components/Pedidos"
 import { Precios } from "@/components/Precios"
 import { almacen, enlace, sb, type Datos } from "@/lib/datos"
-import { calcula, cargaPorHora, conCambios, diaInicial, guarniciones, nuevoId, porBase, resumenTexto, totalDe, type Ajustes, type Pedido, type Tipo } from "@/lib/negocio"
+import { calcula, cargaPorHora, conCambios, diaInicial, guarniciones, nuevoId, porBase, resumenTexto, totalDe, type Ajustes, type Falta, type Pedido } from "@/lib/negocio"
 import { borrador, useAhora } from "@/lib/pantalla"
 import { useDatos } from "@/lib/useDatos"
 import { cn } from "@/lib/utils"
@@ -24,7 +24,7 @@ export function App() {
   const [dia, setDia] = useState(() => diaInicial([]))
   const [vista, setVista] = useState<Vista>("pedidos")
   const [filtro, setFiltro] = useState<Filtro>("p")
-  const [tipo, setTipo] = useState<Tipo | null>(null)
+  const [tipo, setTipo] = useState<Falta | null>(null)
   const [busca, setBusca] = useState("")
   const [form, setForm] = useState<{ p: Pedido; nuevo: boolean } | null>(null)
   const [sellados, setSellados] = useState<string[]>([])

@@ -2,14 +2,14 @@ import { Search, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { piezas, porHora, TIPOS, type Ajustes, type Estado, type Pedido, type Tipo } from "@/lib/negocio"
+import { leFalta, nombreFalta, porHora, type Ajustes, type Estado, type Falta, type Pedido } from "@/lib/negocio"
 import { Rollo, Titulo } from "./Rollo"
 import { Tarjeta, type Acciones } from "./Tarjeta"
 
 export type Filtro = Estado | "t"
 interface Props extends Acciones {
   pedidos: Pedido[]; ajustes: Ajustes; sellados: string[]; ahora: number; listo: boolean
-  filtro: Filtro; setFiltro: (f: Filtro) => void; busca: string; setBusca: (s: string) => void; tipo: Tipo | null; quitarTipo: () => void
+  filtro: Filtro; setFiltro: (f: Filtro) => void; busca: string; setBusca: (s: string) => void; tipo: Falta | null; quitarTipo: () => void
 }
 
 export function Pedidos({ pedidos, ajustes, sellados, filtro, setFiltro, busca, setBusca, tipo, quitarTipo, listo, ahora, ...acciones }: Props) {
@@ -21,7 +21,7 @@ export function Pedidos({ pedidos, ajustes, sellados, filtro, setFiltro, busca, 
     if (q && ![o.nombre, ...o.items.map((l) => l.quien ?? "")].some((n) => n.toLowerCase().includes(q))) return false
     if (sellados.includes(o.id)) return true
     if (filtro === "t" ? o.st === "c" : o.st !== filtro) return false
-    return !tipo || piezas(o).some((x) => !x.hecho && x.rollo?.some(([t]) => t === tipo))
+    return !tipo || leFalta(o, tipo)
   }).sort(porHora)
   return (
     <section aria-label="Pedidos">
@@ -33,7 +33,7 @@ export function Pedidos({ pedidos, ajustes, sellados, filtro, setFiltro, busca, 
             <span className="relative">{n} {c}</span>
           </button>
         ))}
-        {tipo && <Button variant="outline" className="rounded-full" onClick={quitarTipo}>Falta {TIPOS[tipo]} <X /></Button>}
+        {tipo && <Button variant="outline" className="rounded-full" onClick={quitarTipo}>Falta {nombreFalta(tipo)} <X /></Button>}
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute top-3 left-3 size-5 text-muted-foreground" />

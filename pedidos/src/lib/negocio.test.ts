@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, conProteina, corte, csv, guarniciones, ligaWhatsApp, porBase, porHora, resumenTexto, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
+import { AJUSTES, avisoHora, calcula, cargaPorHora, conCambios, conProteina, corte, csv, guarniciones, leFalta, ligaWhatsApp, porBase, porHora, resumenTexto, diaInicial, medios, piezas, RECETA, totalDe, type Pedido } from "./negocio"
 
 const pedido = (p: Partial<Pedido>, ids: string[]): Pedido => ({
   id: "x", nombre: "Ana", dia: "2026-12-31", hora: "", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", st: "p", total: null, creado: 0, hechos: [],
@@ -91,6 +91,11 @@ describe("cuentas", () => {
     expect(guarniciones(pedido({ hechos: ["guarnicion"] }, ["cal"]))).toEqual([{ quien: "", clave: "guarnicion", hecho: true }])
     const g = pedido({ hechos: ["guarnicion:Ana"], items: [{ id: "a", p: "cal", n: 1, f: "", quien: "Luis" }, { id: "b", p: "phi", n: 1, f: "", quien: "Ana" }, { id: "c", p: "phi", n: 1, f: "", quien: "Luis" }] }, [])
     expect(guarniciones(g).map((x) => [x.quien, x.hecho])).toEqual([["Luis", false], ["Ana", true]])
+  })
+  it("filtra pedidos por lo que les falta", () => {
+    const o = pedido({ hechos: ["l0-x1", "guarnicion"] }, ["pri", "gohan", "charola"])
+    expect(["pri", "gohan", "yak", "C", "M", "guarnicion"].map((q) => leFalta(o, q))).toEqual([false, true, false, true, false, false])
+    expect(leFalta(pedido({}, ["pri"]), "pri")).toBe(true)
   })
   it("totales, piezas y dia inicial", () => {
     expect(totalDe(pedido({ tipo: "d", envio: 30 }, ["charola"]), AJUSTES)).toBe(520)

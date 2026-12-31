@@ -191,6 +191,13 @@ export function guarniciones(o: Pick<Pedido, "items" | "st" | "hechos">) {
   })
 }
 
+/** Filtro de "Por hacer": un tipo de rollo, el id de otro producto o "guarnicion". */
+export type Falta = string
+export const nombreFalta = (q: Falta) => (q === "guarnicion" ? "guarnición" : TIPOS[q as Tipo] ?? POR_ID[q]?.nombre ?? q)
+export const leFalta = (o: Pedido, q: Falta) => q === "guarnicion"
+  ? guarniciones(o).some((g) => !g.hecho)
+  : piezas(o).some((x) => !x.hecho && (x.rollo ? x.rollo.some(([t]) => t === q) : x.producto.id === q))
+
 /** Al entregar se congela el total, para que cambiar precios despues no altere la venta. */
 export function totalDe(o: Pick<Pedido, "items" | "st" | "total" | "tipo" | "envio">, a: Ajustes) {
   if (o.st === "e" && o.total != null) return o.total

@@ -4,12 +4,12 @@ import { NumberTicker } from "@/components/magicui/number-ticker"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { usePantallaEncendida } from "@/lib/pantalla"
-import { BASES, medios, MENU, PROTEINAS, TIPOS, type Base, type Cuentas, type porBase, type Proteina, type Receta, type Tipo } from "@/lib/negocio"
+import { BASES, medios, MENU, PROTEINAS, TIPOS, type Base, type Cuentas, type Falta, type porBase, type Proteina, type Receta, type Tipo } from "@/lib/negocio"
 import { Rollo, Titulo } from "./Rollo"
 
 interface Props {
-  c: Cuentas; base: ReturnType<typeof porBase>; guar: { faltan: number; son: number }; cambios: { nombre: string; nota: string; n: number }[]; carga: { hora: string; n: number }[]; receta: Receta; tipo: Tipo | null; listo: boolean
-  elegir: (t: Tipo) => void; copiar: () => void; contar: (que: "placas" | "salsa", paso: number) => void
+  c: Cuentas; base: ReturnType<typeof porBase>; guar: { faltan: number; son: number }; cambios: { nombre: string; nota: string; n: number }[]; carga: { hora: string; n: number }[]; receta: Receta; tipo: Falta | null; listo: boolean
+  elegir: (t: Falta) => void; copiar: () => void; contar: (que: "placas" | "salsa", paso: number) => void
 }
 
 function Contador({ titulo, ayuda, valor, menos, mas, sufijo, listo }: { titulo: string; ayuda?: string; valor: string; menos: () => void; mas: () => void; sufijo: string; listo: boolean }) {
@@ -71,12 +71,12 @@ export function Cocina({ c, base, guar, cambios, carga, receta, tipo, elegir, co
             const f = c.otros[p.nombre] ?? 0
             const det = p.id === "gohan" ? prots.filter((k) => base.gohan[k]).map((k) => `${medios(base.gohan[k])} ${PROTEINAS[k].toLowerCase()}`).join(", ") : ""
             return (
-              <div key={p.id} className={cn("rounded-2xl border-2 border-foreground/15 p-3", !f && "opacity-60")}>
+              <motion.button key={p.id} whileTap={{ scale: 0.96 }} onClick={() => elegir(p.id)} aria-pressed={tipo === p.id} className={cn("rounded-2xl border-2 border-foreground/15 p-3 text-left ring-primary aria-pressed:ring-2", !f && "opacity-60")}>
                 <NumberTicker value={f} className="font-brocha text-4xl leading-none" />
                 <b className="mt-1.5 block leading-tight">{p.nombre}</b>
                 <small className="block text-[13px] text-muted-foreground">de {c.otrosTotal[p.nombre]} en total</small>
                 {det && <small className="block text-[13px] text-muted-foreground">{det}</small>}
-              </div>
+              </motion.button>
             )
           })}
         </div>
@@ -99,7 +99,7 @@ export function Cocina({ c, base, guar, cambios, carga, receta, tipo, elegir, co
         <p className="mt-1 text-sm text-muted-foreground">½ es medio rollo, de un combinado o mitad y mitad.</p>
         {base.revisar.length > 0 && <p className="mt-2 rounded-xl bg-rosa p-3 text-sm"><b>Revisa {base.revisar.join(", ")}:</b> la proteína está en la nota general y aquí cuenta como camarón. Toca Editar y elígela en el artículo.</p>}
       </div>
-      {guar.son > 0 && <p className="mb-3.5 flex items-center gap-2.5 rounded-2xl border-2 border-dashed border-aguacate p-4"><NumberTicker value={guar.faltan} className="font-brocha text-4xl leading-none" /> <span>{guar.faltan === 1 ? "guarnición por hacer" : "guarniciones por hacer"}, de {guar.son} en total</span></p>}
+      {guar.son > 0 && <motion.button whileTap={{ scale: 0.97 }} onClick={() => elegir("guarnicion")} aria-pressed={tipo === "guarnicion"} className="mb-3.5 flex w-full items-center gap-2.5 rounded-2xl border-2 border-dashed border-aguacate p-4 text-left ring-primary aria-pressed:ring-2"><NumberTicker value={guar.faltan} className="font-brocha text-4xl leading-none" /> <span>{guar.faltan === 1 ? "guarnición por hacer" : "guarniciones por hacer"}, de {guar.son} en total</span></motion.button>}
 
       {cambios.length > 0 && (
         <div className="mt-3.5 rounded-2xl border-2 border-primary p-4.5">
