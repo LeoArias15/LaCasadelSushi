@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { avisoHora, cuantas, esGrupo, etiquetas, guarniciones, hora12, ligaMapa, ligaWhatsApp, nombrePieza, PAGOS, pesos, piezas, porPersona, SIN_PERSONA, sumaLineas, totalDe, type Ajustes, type Pago, type Pedido, type Pieza } from "@/lib/negocio"
+import { avisoHora, cuantas, esGrupo, etiquetas, guarniciones, hora12, ligaMapa, ligaWhatsApp, nombrePieza, ordenes, PAGOS, pesos, piezas, porPersona, SIN_PERSONA, sumaLineas, totalDe, type Ajustes, type Pago, type Pedido, type Pieza } from "@/lib/negocio"
 
 export interface Acciones {
   marcar: (o: Pedido, clave: string, si: boolean) => void
@@ -45,6 +45,7 @@ export function Tarjeta({ o, ajustes, sellado, orden, ahora, ...a }: Acciones & 
               <motion.span className="absolute top-1/2 left-0 h-0.5 w-full origin-left bg-current" initial={false} animate={{ scaleX: x.hecho ? 1 : 0 }} transition={{ duration: 0.25 }} />
             </span>
             {x.producto.juntos && <span className={cn("shrink-0 rounded-lg border-2 px-2 text-xl leading-snug tabular-nums", x.hecho ? "border-border" : "border-primary")}><span className="sr-only">{x.cantidad} piezas</span><span aria-hidden="true">×{x.cantidad}</span></span>}
+            {x.producto.trae && <span className="ml-auto shrink-0 text-[13px] font-medium text-muted-foreground">{ordenes(x.cantidad / x.producto.trae)}</span>}
             {etiquetas(x).length > 0 && <span className="flex min-w-0 flex-wrap gap-1.5">{etiquetas(x).map((e) => <span key={e} className="min-w-0 rounded-lg bg-primary px-2 py-0.5 text-sm text-primary-foreground wrap-anywhere">{e}</span>)}</span>}
             {x.producto.id === "charola" && <span className="ml-auto text-[13px] font-medium text-muted-foreground">Charola</span>}
           </button>

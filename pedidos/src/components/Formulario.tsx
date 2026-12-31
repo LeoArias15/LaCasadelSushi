@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { borrador } from "@/lib/pantalla"
-import { conProteina, esGrupo, FRUTAS, llevaFruta, llevaProteina, MENU, nuevoId, numero, PAGOS, pesos, pesosEnteros, porPersona, POR_ID, precioDe, PROTEINAS, proteinas, SIN_PERSONA, TIPOS, sumaLineas, totalDe, type Ajustes, type Linea, type Pago, type Pedido, type Proteina } from "@/lib/negocio"
+import { conProteina, esGrupo, FRUTAS, llevaFruta, llevaProteina, MENU, nuevoId, numero, ordenes, PAGOS, pesos, pesosEnteros, porPersona, POR_ID, precioDe, PROTEINAS, proteinas, SIN_PERSONA, TIPOS, sumaLineas, totalDe, type Ajustes, type Linea, type Pago, type Pedido, type Proteina } from "@/lib/negocio"
 
 const campo = "h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-medium"
 
@@ -123,7 +123,7 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
   const renglon = (l: Linea) => (
                 <div key={l.id} className="grid gap-2 border-b py-2.5">
                   <div className="flex items-center gap-2">
-                    <b className="min-w-0 flex-1 leading-tight">{POR_ID[l.p]?.nombre}</b>
+                    <b className="min-w-0 flex-1 leading-tight">{POR_ID[l.p]?.nombre}{POR_ID[l.p]?.trae && <small className="block text-sm font-medium text-muted-foreground">{ordenes(l.n)} = {l.n * POR_ID[l.p]!.trae!} piezas</small>}</b>
                     <Button type="button" variant="outline" size="icon" aria-label="Quitar uno" onClick={() => suma(l.id, -1)}><Minus /></Button>
                     <b className="min-w-6 text-center">{l.n}</b>
                     <Button type="button" variant="outline" size="icon" aria-label="Agregar uno" onClick={() => suma(l.id, 1)}><Plus /></Button>
@@ -184,7 +184,7 @@ export function Formulario({ inicial, esNuevo, ajustes, anteriores, cerrar, guar
                   const n = d.items.filter((l) => l.p === p.id && (!grupo || (l.quien ?? "") === quien)).reduce((s, l) => s + l.n, 0)
                   return (
                     <motion.button type="button" key={p.id} disabled={grupo && !quien && !nueva.trim()} whileTap={{ scale: 0.94 }} onClick={() => tocar(p.id)} className="relative min-h-14 disabled:opacity-40 rounded-xl border px-3 py-2 text-left leading-tight font-bold">
-                      {p.nombre}<small className="block text-sm font-medium text-muted-foreground">{pesos(precioDe(p.id, ajustes))}</small>
+                      {p.nombre}<small className="block text-sm font-medium text-muted-foreground">{pesos(precioDe(p.id, ajustes))}{p.trae && `, orden de ${p.trae}`}</small>
                       {n > 0 && <motion.span key={n} initial={{ scale: 1.7 }} animate={{ scale: 1 }} className="absolute -top-1.5 -right-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 text-sm text-primary-foreground">{n}</motion.span>}
                     </motion.button>
                   )

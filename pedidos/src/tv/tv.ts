@@ -58,7 +58,7 @@ function renglones(o: Pedido, lineas: Linea[], todo: boolean) {
     if (!van.length) continue
     const suma: { t: string; n: number }[] = l.p === "charola" ? [] : sueltos
     for (const x of van) {
-      const t = esc(nombrePieza(x)) + tags(x), y = suma.find((s) => s.t === t)
+      const t = esc(nombrePieza(x)) + (x.producto.trae ? ' <span class="d">piezas</span>' : "") + tags(x), y = suma.find((s) => s.t === t)
       if (y) y.n += x.cantidad
       else suma.push({ t, n: x.cantidad })
     }

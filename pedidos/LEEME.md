@@ -41,6 +41,7 @@ En el celular: menú del navegador > **Agregar a pantalla de inicio**. La app ne
 - **Bases:** California lleva el alga por fuera; los demás, por dentro. "Sin alga" en la nota se cuenta aparte. Los combinados y mitad y mitad suman medio.
 - **Proteína:** todo es de camarón salvo que se elija otra en el artículo.
 - **Guarnición:** una por pedido, o por persona en los de grupo.
+- **Rollitos:** cada orden trae 2 piezas. Se captura y se cobra por orden; la cocina ve piezas.
 - **Madrugada:** una entrega antes de las 5 am cuenta como del final de esa noche.
 - **Total entregado:** queda fijo aunque después cambies precios.
 

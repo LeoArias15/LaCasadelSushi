@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { clave, sb } from "@/lib/datos"
 import { usePantallaEncendida } from "@/lib/pantalla"
-import { BASES, medios, MENU, PROTEINAS, TIPOS, type Base, type Cuentas, type Falta, type porBase, type Proteina, type Receta, type Tipo } from "@/lib/negocio"
+import { BASES, medios, MENU, ordenes, PROTEINAS, TIPOS, type Base, type Cuentas, type Falta, type porBase, type Proteina, type Receta, type Tipo } from "@/lib/negocio"
 import { Rollo, Titulo } from "./Rollo"
 
 interface Props {
@@ -74,7 +74,7 @@ export function Cocina({ c, base, guar, cambios, carga, receta, tipo, elegir, co
             return (
               <motion.button key={p.id} whileTap={{ scale: 0.96 }} onClick={() => elegir(p.id)} aria-pressed={tipo === p.id} className={cn("rounded-2xl border-2 border-foreground/15 p-3 text-left ring-primary aria-pressed:ring-2", !f && "opacity-60")}>
                 <NumberTicker value={f} className="font-brocha text-4xl leading-none" />
-                <b className="mt-1.5 block leading-tight">{p.nombre}</b>
+                <b className="mt-1.5 block leading-tight">{p.nombre}</b>{p.trae && <small className="block text-[13px]">piezas, {ordenes(f / p.trae)}</small>}
                 <small className="block text-[13px] text-muted-foreground">de {c.otrosTotal[p.nombre]} en total</small>
                 {det && <small className="block text-[13px] text-muted-foreground">{det}</small>}
               </motion.button>

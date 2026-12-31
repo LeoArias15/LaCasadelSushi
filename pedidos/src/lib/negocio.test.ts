@@ -65,11 +65,13 @@ describe("cuentas", () => {
   })
   it("los rollitos van juntos en un renglon", () => {
     const o = (n: number, hechos: string[] = []) => pedido({ hechos, items: [{ id: "a", p: "pri", n, f: "" }, { id: "b", p: "cal", n: 2, f: "" }] }, [])
-    expect(piezas(o(6)).map((x) => x.cantidad)).toEqual([6, 1, 1])
-    expect(calcula([o(6)], {}, RECETA).otros).toEqual({ "Primavera sencillo": 6 })
+    expect(piezas(o(6)).map((x) => x.cantidad)).toEqual([12, 1, 1])
+    expect(calcula([o(6)], {}, RECETA).otros).toEqual({ "Primavera sencillo": 12 })
     expect(calcula([o(6, ["a-x6"])], {}, RECETA).otros).toEqual({})
-    expect(calcula([o(8, ["a-x6"])], {}, RECETA).otros).toEqual({ "Primavera sencillo": 8 })
-    expect(resumenTexto("2026-12-31", [o(6)], calcula([o(6)], {}, RECETA))).toContain("6 Primavera sencillo, California, California")
+    expect(calcula([o(8, ["a-x6"])], {}, RECETA).otros).toEqual({ "Primavera sencillo": 16 })
+    expect(resumenTexto("2026-12-31", [o(6)], calcula([o(6)], {}, RECETA))).toContain("12 Primavera sencillo, California, California")
+    expect(totalDe(o(6), AJUSTES)).toBe(6 * 35 + 220)
+    expect(csv([o(6)], AJUSTES)).toContain("6 órdenes de Primavera sencillo (12 piezas); 2 California")
   })
   it("base y proteina", () => {
     const l = (p: string, x = {}) => ({ id: p, p, n: 1, f: "", ...x })

@@ -14,6 +14,8 @@ export interface Producto {
   rollos?: Mitades[]
   /** Se hacen y se palomean todos juntos: "x6" en un solo renglon. */
   juntos?: boolean
+  /** Piezas que trae cada orden. Se cobra por orden y se cocina por pieza. */
+  trae?: number
 }
 /** nota: cambio pedido para ese articulo (surimi, pollo, sin pepino...). */
 export interface Linea { id: string; p: string; n: number; f: string; nota?: string; /** Persona, en pedidos de grupo. */ quien?: string
@@ -59,8 +61,8 @@ export const MENU: Producto[] = [
   { id: "emp-phi", nombre: "Empanizado / Philadelphia", precio: 130, rollos: mitad("E", "P") },
   { id: "emp-fru", nombre: "Empanizado / Frutas", precio: 135, rollos: mitad("E", "F") },
   { id: "phi-fru", nombre: "Philadelphia / Frutas", precio: 140, rollos: mitad("P", "F") },
-  { id: "pri", nombre: "Primavera sencillo", precio: 35, juntos: true },
-  { id: "pries", nombre: "Primavera especial", precio: 50, juntos: true },
+  { id: "pri", nombre: "Primavera sencillo", precio: 35, juntos: true, trae: 2 },
+  { id: "pries", nombre: "Primavera especial", precio: 50, juntos: true, trae: 2 },
   { id: "yak", nombre: "Yakimeshi", precio: 95 },
   { id: "gohan", nombre: "Bola Gohan", precio: 135 },
 ]
@@ -112,7 +114,7 @@ export function piezas(o: Pick<Pedido, "items" | "st" | "hechos">): Pieza[] {
     if (producto.juntos) {
       // La cantidad va en la clave: si despues piden mas, vuelve a quedar pendiente
       const clave = `${l.id}-x${l.n}`
-      return [{ ...comun, clave, prot: [], rollo: undefined, cantidad: l.n, hecho: o.st === "e" || o.hechos.includes(clave) }]
+      return [{ ...comun, clave, prot: [], rollo: undefined, cantidad: l.n * (producto.trae ?? 1), hecho: o.st === "e" || o.hechos.includes(clave) }]
     }
     return Array.from({ length: l.n }, (_, i) =>
       (producto.rollos ?? [undefined]).map((rollo, j) => {
@@ -132,11 +134,13 @@ export function nombrePieza(x: Pieza) {
   return x.rollo.map(([t, n]) => (n < 1 ? "½ " : "") + TIPOS[t]).join(" + ") + fruta
 }
 
+export const ordenes = (n: number) => `${n} ${n === 1 ? "orden" : "órdenes"}`
 const textoLinea = (l: Linea) => {
   const p = POR_ID[l.p], van = llevaProteina(p)
   const cada = van ? (p?.rollos ?? [undefined]).map((r, j) => ({ r, t: textoProt(proteinas(l, j), r) })) : []
   const prot = cada.every((x) => x.t === cada[0].t) ? cada[0]?.t : cada.filter((x) => x.t).map((x) => `${x.r?.map(([t]) => TIPOS[t]).join("/")} ${x.t.toLowerCase()}`).join(", ")
   const extra = [l.f.toLowerCase(), prot, van ? notaSola(l.nota ?? "") : l.nota?.trim()].filter(Boolean).join(", ")
+  if (p?.trae) return `${ordenes(l.n)} de ${p.nombre} (${[`${l.n * p.trae} piezas`, extra].filter(Boolean).join(", ")})`
   return `${l.n} ${POR_ID[l.p]?.nombre ?? l.p}${extra ? ` (${extra})` : ""}`
 }
 /** Junta por persona, en el orden en que se capturaron. Sin persona queda en "". */

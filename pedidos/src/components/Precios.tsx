@@ -30,7 +30,7 @@ export function Precios({ ajustes, cambiar, listo }: { ajustes: Ajustes; cambiar
         const oculto = ajustes.ocultos.includes(p.id)
         return (
           <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_92px_104px] items-center gap-2 border-b py-2">
-            <Label htmlFor={"pr-" + p.id} className="text-base leading-tight font-bold">{p.nombre}</Label>
+            <Label htmlFor={"pr-" + p.id} className="text-base leading-tight font-bold">{p.nombre}{p.trae && ` (orden de ${p.trae})`}</Label>
             <Cifra id={"pr-" + p.id} disabled={!listo} valor={precioDe(p.id, ajustes)} guardar={(n) => cambiar((a) => ({ ...a, precios: { ...a.precios, [p.id]: n } }))} />
             <Button variant={oculto ? "ghost" : "outline"} className="px-1" disabled={!listo} aria-pressed={!oculto} onClick={() => cambiar((a) => ({ ...a, ocultos: oculto ? a.ocultos.filter((x) => x !== p.id) : [...a.ocultos, p.id] }))}>{oculto ? "Oculto" : "A la venta"}</Button>
           </div>
