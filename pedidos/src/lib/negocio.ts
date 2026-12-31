@@ -32,7 +32,7 @@ export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fru
 
 export const TIPOS: Record<Tipo, string> = { C: "California", E: "Empanizado", P: "Philadelphia", F: "Frutas", M: "Camarón" }
 export const FRUTAS = ["Fresa", "Aguacate", "Plátano macho", "Mixto"]
-export const RECETA: Receta = { rinde: 25, soya: 2, agua: 2, limones: 15, chiles: 8 }
+export const RECETA: Receta = { rinde: 25, soya: 1, agua: 2, limones: 15, chiles: 8 }
 export const AJUSTES: Ajustes = { precios: {}, ocultos: [], receta: RECETA }
 /** Rollos cubiertos con placa de queso Philadelphia. */
 const CON_PLACA: Tipo[] = ["P", "F"]
