@@ -49,11 +49,12 @@ interface Cuadro { cab: string; seguido: string; secciones: string[]; clase: str
 const tags = (x: Pieza) => etiquetas(x).map((e) => ` <em>${esc(e)}</em>`).join("")
 const renglon = (n: number | string, t: string, c = "") => `<div class="ren ${c}"><span class="n ${Number(n) > 1 ? "var" : ""}">${n}</span>${t}</div>`
 
-function renglones(o: Pedido, lineas: Linea[]) {
+/** Lo que falta; en un pedido listo, todo lo que lleva, para revisarlo al entregar. */
+function renglones(o: Pedido, lineas: Linea[], todo: boolean) {
   const sueltos: { t: string; n: number }[] = []
   let charolas = ""
   for (const l of lineas) {
-    const van = piezas({ items: [l], st: o.st, hechos: o.hechos }).filter((x) => !x.hecho)
+    const van = piezas({ items: [l], st: o.st, hechos: o.hechos }).filter((x) => todo || !x.hecho)
     if (!van.length) continue
     const suma: { t: string; n: number }[] = l.p === "charola" ? [] : sueltos
     for (const x of van) {
@@ -83,7 +84,7 @@ function cuadro(o: Pedido): Cuadro {
   if (o.nota) secciones.push(`<div class="not">${esc(o.nota)}</div>`)
   for (const g of porPersona(o.items)) {
     const gu = gs.find((x) => x.quien === g.quien)
-    const r = renglones(o, g.cosas) + (gu && !gu.hecho ? renglon("", "Guarnición", "gua") : "")
+    const r = renglones(o, g.cosas, lista) + (gu && (lista || !gu.hecho) ? renglon("", "Guarnición", "gua") : "")
     if (r) secciones.push(`<div class="sec">${grupo ? `<div class="quien"><span>${pesos(sumaLineas(g.cosas, ajustes))}</span>${esc(g.quien || SIN_PERSONA)}</div>` : ""}${r}</div>`)
   }
   return { cab: cab(false), seguido: cab(true), secciones, clase: lista ? "lista" : a ? (a.tarde ? "tarde" : "pronto") : "" }
