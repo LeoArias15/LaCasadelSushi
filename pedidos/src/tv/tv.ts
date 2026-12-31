@@ -49,27 +49,27 @@ interface Cuadro { cab: string; seguido: string; secciones: string[]; clase: str
 const tags = (x: Pieza) => etiquetas(x).map((e) => ` <em>${esc(e)}</em>`).join("")
 const renglon = (n: number | string, t: string, c = "") => `<div class="ren ${c}"><span class="n ${Number(n) > 1 ? "var" : ""}">${n}</span>${t}</div>`
 
-/** Lo que falta; en un pedido listo, todo lo que lleva, para revisarlo al entregar. */
-function renglones(o: Pedido, lineas: Linea[], todo: boolean) {
-  const sueltos: { t: string; n: number }[] = []
+/** Todo lo que lleva el pedido. Lo ya hecho se queda, tachado y en verde. */
+function renglones(o: Pedido, lineas: Linea[]) {
+  const sueltos: { t: string; n: number; h: boolean }[] = []
   let charolas = ""
   for (const l of lineas) {
-    const van = piezas({ items: [l], st: o.st, hechos: o.hechos }).filter((x) => todo || !x.hecho)
+    const van = piezas({ items: [l], st: o.st, hechos: o.hechos })
     if (!van.length) continue
-    const suma: { t: string; n: number }[] = l.p === "charola" ? [] : sueltos
-    for (const x of van) {
-      const t = esc(nombrePieza(x)) + (x.producto.trae ? ' <span class="d">piezas</span>' : "") + tags(x), y = suma.find((s) => s.t === t)
-      if (y) y.n += x.cantidad
-      else suma.push({ t, n: x.cantidad })
-    }
-    if (l.p === "charola" && van.length === l.n * 4 && van.every((x) => tags(x) === tags(van[0]))) {
-      // Sin empezar y sin cambios por rollo: no hace falta listar los cuatro
-      charolas += renglon(l.n, `${l.n > 1 ? "Charolas completas" : "Charola completa"}${l.f === "Mixto" ? "" : ` <span class="d">(${esc(l.f ? l.f.toLowerCase() : "fruta sin elegir")})</span>`}${tags(van[0])}`)
+    if (l.p === "charola" && van.every((x) => tags(x) === tags(van[0]) && x.hecho === van[0].hecho)) {
+      // Todos los rollos van igual: no hace falta listar los cuatro
+      charolas += renglon(l.n, `<u>${l.n > 1 ? "Charolas completas" : "Charola completa"}${l.f === "Mixto" ? "" : ` <span class="d">(${esc(l.f ? l.f.toLowerCase() : "fruta sin elegir")})</span>`}</u>${tags(van[0])}`, van[0].hecho ? "ya" : "")
       continue
     }
-    if (l.p === "charola") charolas += renglon(l.n, `Charola, ${van.length < l.n * 4 ? "faltan" : "lleva"}: <span class="d">${suma.map((s) => (s.n > 1 ? s.n + " " : "") + s.t).join(", ")}</span>`)
+    const suma = l.p === "charola" ? [] as typeof sueltos : sueltos
+    for (const x of van) {
+      const t = `<u>${esc(nombrePieza(x))}${x.producto.trae ? ' <span class="d">piezas</span>' : ""}</u>${tags(x)}`, y = suma.find((s) => s.t === t && s.h === x.hecho)
+      if (y) y.n += x.cantidad
+      else suma.push({ t, n: x.cantidad, h: x.hecho })
+    }
+    if (l.p === "charola") charolas += renglon(l.n, `Charola: ${suma.map((s) => `<span class="${s.h ? "ya" : ""}">${s.n > 1 ? s.n + " " : ""}${s.t}</span>`).join(", ")}`)
   }
-  return charolas + sueltos.map((s) => renglon(s.n, s.t)).join("")
+  return charolas + sueltos.map((s) => renglon(s.n, s.t, s.h ? "ya" : "")).join("")
 }
 
 function cuadro(o: Pedido): Cuadro {
@@ -84,7 +84,7 @@ function cuadro(o: Pedido): Cuadro {
   if (o.nota) secciones.push(`<div class="not">${esc(o.nota)}</div>`)
   for (const g of porPersona(o.items)) {
     const gu = gs.find((x) => x.quien === g.quien)
-    const r = renglones(o, g.cosas, lista) + (gu && (lista || !gu.hecho) ? renglon("", "Guarnición", "gua") : "")
+    const r = renglones(o, g.cosas) + (gu ? renglon("", "<u>Guarnición</u>", gu.hecho ? "gua ya" : "gua") : "")
     if (r) secciones.push(`<div class="sec">${grupo ? `<div class="quien"><span>${pesos(sumaLineas(g.cosas, ajustes))}</span>${esc(g.quien || SIN_PERSONA)}</div>` : ""}${r}</div>`)
   }
   return { cab: cab(false), seguido: cab(true), secciones, clase: lista ? "lista" : a ? (a.tarde ? "tarde" : "pronto") : "" }
