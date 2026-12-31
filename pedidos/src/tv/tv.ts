@@ -194,6 +194,8 @@ function entra() {
     if (error) { zona.innerHTML = `<div id="vacio">No se pudo conectar (${error}).<br>Se intenta otra vez solo.</div>`; setTimeout(entra, 6000); return }
     if (!si) return pregunta("Ese código no es válido. Escríbelo otra vez.")
     recuerda(); $("entra").hidden = true; lee()
+    // Las letras se piden hasta que hay texto: se vuelve a medir cuando ya llegaron
+    for (const ms of [1200, 3500, 9000]) setTimeout(() => pinta(true), ms)
   })
 }
 function pregunta(t: string) { $("dice").textContent = t; $("entra").hidden = false; ($("cod") as HTMLInputElement).focus() }
@@ -205,6 +207,6 @@ $("entra").addEventListener("submit", (e) => {
 function mide() { document.documentElement.style.fontSize = Math.max(8, window.innerWidth / 100) + "px"; pinta(true) }
 let espera = 0
 window.addEventListener("resize", () => { clearTimeout(espera); espera = window.setTimeout(mide, 200) })
-window.addEventListener("load", () => pinta(true)) // ya con las letras cargadas
+
 mide(); reloj(); setInterval(() => { reloj(); pinta() }, 15000)
 entra()
