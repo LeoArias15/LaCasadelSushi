@@ -63,6 +63,14 @@ describe("cuentas", () => {
     expect(decodeURIComponent(ligaWhatsApp(o, AJUSTES, false)!)).toContain("Luis: 1 California, 1 Yakimeshi; Ana: 1 Philadelphia (Pollo).")
     expect(resumenTexto("2026-12-31", [o], calcula([o], {}, RECETA))).toContain("Empresa: \n   Luis: California, Yakimeshi\n   Ana: Philadelphia [Pollo]")
   })
+  it("los rollitos van juntos en un renglon", () => {
+    const o = (n: number, hechos: string[] = []) => pedido({ hechos, items: [{ id: "a", p: "pri", n, f: "" }, { id: "b", p: "cal", n: 2, f: "" }] }, [])
+    expect(piezas(o(6)).map((x) => x.cantidad)).toEqual([6, 1, 1])
+    expect(calcula([o(6)], {}, RECETA).otros).toEqual({ "Primavera sencillo": 6 })
+    expect(calcula([o(6, ["a-x6"])], {}, RECETA).otros).toEqual({})
+    expect(calcula([o(8, ["a-x6"])], {}, RECETA).otros).toEqual({ "Primavera sencillo": 8 })
+    expect(resumenTexto("2026-12-31", [o(6)], calcula([o(6)], {}, RECETA))).toContain("6 Primavera sencillo, California, California")
+  })
   it("totales, piezas y dia inicial", () => {
     expect(totalDe(pedido({ tipo: "d", envio: 30 }, ["charola"]), AJUSTES)).toBe(520)
     expect(piezas(pedido({}, ["charola"]))).toHaveLength(4)

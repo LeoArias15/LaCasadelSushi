@@ -12,6 +12,8 @@ export interface Producto {
   precio: number
   /** Rollos que lleva una unidad. Sin esto no cuenta como sushi (yakimeshi, entradas...). */
   rollos?: Mitades[]
+  /** Se hacen y se palomean todos juntos: "x6" en un solo renglon. */
+  juntos?: boolean
 }
 /** nota: cambio pedido para ese articulo (surimi, pollo, sin pepino...). */
 export interface Linea { id: string; p: string; n: number; f: string; nota?: string; /** Persona, en pedidos de grupo. */ quien?: string }
@@ -28,7 +30,7 @@ export interface Conteo { v: number; u: number }
 export type Existencias = Partial<Record<"placas" | "salsa", Conteo>>
 export interface Receta { rinde: number; soya: number; agua: number; limones: number; chiles: number }
 export interface Ajustes { precios: Record<string, number>; ocultos: string[]; receta: Receta }
-export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fruta: string; nota: string; quien: string; hecho: boolean }
+export interface Pieza { clave: string; producto: Producto; rollo?: Mitades; fruta: string; nota: string; quien: string; cantidad: number; hecho: boolean }
 
 export const TIPOS: Record<Tipo, string> = { C: "California", E: "Empanizado", P: "Philadelphia", F: "Frutas", M: "Camarón" }
 export const FRUTAS = ["Fresa", "Aguacate", "Plátano macho", "Mixto"]
@@ -53,8 +55,8 @@ export const MENU: Producto[] = [
   { id: "emp-phi", nombre: "Empanizado / Philadelphia", precio: 130, rollos: mitad("E", "P") },
   { id: "emp-fru", nombre: "Empanizado / Frutas", precio: 135, rollos: mitad("E", "F") },
   { id: "phi-fru", nombre: "Philadelphia / Frutas", precio: 140, rollos: mitad("P", "F") },
-  { id: "pri", nombre: "Primavera sencillo", precio: 35 },
-  { id: "pries", nombre: "Primavera especial", precio: 50 },
+  { id: "pri", nombre: "Primavera sencillo", precio: 35, juntos: true },
+  { id: "pries", nombre: "Primavera especial", precio: 50, juntos: true },
   { id: "yak", nombre: "Yakimeshi", precio: 95 },
   { id: "gohan", nombre: "Bola Gohan", precio: 135 },
 ]
@@ -67,14 +69,23 @@ export function piezas(o: Pick<Pedido, "items" | "st" | "hechos">): Pieza[] {
   return o.items.flatMap((l) => {
     const producto = POR_ID[l.p]
     if (!producto) return []
+    const comun = { producto, fruta: l.f, nota: l.nota?.trim() ?? "", quien: l.quien ?? "" }
+    if (producto.juntos) {
+      // La cantidad va en la clave: si despues piden mas, vuelve a quedar pendiente
+      const clave = `${l.id}-x${l.n}`
+      return [{ ...comun, clave, rollo: undefined, cantidad: l.n, hecho: o.st === "e" || o.hechos.includes(clave) }]
+    }
     return Array.from({ length: l.n }, (_, i) =>
       (producto.rollos ?? [undefined]).map((rollo, j) => {
         const clave = `${l.id}-${i}-${j}`
-        return { clave, producto, rollo, fruta: l.f, nota: l.nota?.trim() ?? "", quien: l.quien ?? "", hecho: o.st === "e" || o.hechos.includes(clave) }
+        return { ...comun, clave, rollo, cantidad: 1, hecho: o.st === "e" || o.hechos.includes(clave) }
       })
     ).flat()
   })
 }
+
+export const cuantas = (l: Pieza[]) => l.reduce((s, x) => s + x.cantidad, 0)
+const conCantidad = (x: Pieza) => (x.producto.juntos ? `${x.cantidad} ` : "") + nombrePieza(x)
 
 export function nombrePieza(x: Pieza) {
   if (!x.rollo) return x.producto.nombre
@@ -102,8 +113,8 @@ export function conCambios(pedidos: Pedido[]) {
   const m = new Map<string, { nombre: string; nota: string; n: number }>()
   for (const o of pedidos) if (o.st === "p") for (const x of piezas(o)) if (x.nota && !x.hecho) {
     const nombre = nombrePieza(x), k = `${nombre}|${x.nota.toLowerCase()}`, y = m.get(k)
-    if (y) y.n++
-    else m.set(k, { nombre, nota: x.nota, n: 1 })
+    if (y) y.n += x.cantidad
+    else m.set(k, { nombre, nota: x.nota, n: x.cantidad })
   }
   return [...m.values()]
 }
@@ -128,7 +139,7 @@ export function calcula(pedidos: Pedido[], ex: Existencias, receta: Receta) {
     const vivo = o.st !== "c"
     for (const x of piezas(o)) {
       if (!x.rollo) {
-        if (vivo && !x.hecho) c.otros[x.producto.nombre] = (c.otros[x.producto.nombre] ?? 0) + 1
+        if (vivo && !x.hecho) c.otros[x.producto.nombre] = (c.otros[x.producto.nombre] ?? 0) + x.cantidad
         continue
       }
       const placa = x.rollo.reduce((s, [t, n]) => s + (CON_PLACA.includes(t) ? n : 0), 0)
@@ -239,6 +250,6 @@ export function resumenTexto(dia: string, pedidos: Pedido[], c: Cuentas) {
     ...(Object.keys(TIPOS) as Tipo[]).filter((t) => c.falta[t]).map((t) => `${TIPOS[t]}: ${medios(c.falta[t]!)}${t === "F" ? ` (${frutas})` : ""}`),
     ...Object.entries(c.otros).map(([k, v]) => `${k}: ${v}`),
     `Placas por hacer: ${c.placasPorHacer}`, `Tandas de salsa por hacer: ${medios(c.tandas)}`, "", "PEDIDOS",
-    ...pen.map((o) => `${hora12(o.hora)} ${o.nombre}: ${porPersona(piezas(o).filter((x) => !x.hecho)).map((g) => (g.quien ? `\n   ${g.quien}: ` : "") + g.cosas.map((x) => nombrePieza(x) + (x.nota ? ` [${x.nota}]` : "")).join(", ")).join("") || "listo"}${o.nota ? ` | Nota: ${o.nota}` : ""}`),
+    ...pen.map((o) => `${hora12(o.hora)} ${o.nombre}: ${porPersona(piezas(o).filter((x) => !x.hecho)).map((g) => (g.quien ? `\n   ${g.quien}: ` : "") + g.cosas.map((x) => conCantidad(x) + (x.nota ? ` [${x.nota}]` : "")).join(", ")).join("") || "listo"}${o.nota ? ` | Nota: ${o.nota}` : ""}`),
   ].join("\n")
 }
