@@ -106,4 +106,13 @@ describe("cuentas", () => {
     expect(diaInicial([], new Date(2026, 11, 30, 20))).toBe("2026-12-31")
     expect(diaInicial([pedido({}, [])], new Date(2027, 0, 1, 1))).toBe("2026-12-31")
   })
+  it("cuenta las bolas como sushi, sin meterlas a la salsa", () => {
+    const o = { id: "z", nombre: "Z", dia: "2026-12-31", hora: "19:00", tipo: "r", dir: "", tel: "", envio: 0, nota: "", pago: "", st: "p", total: null, creado: 1, hechos: ["g-0-0", "c-0-1"],
+      items: [{ id: "g", p: "gohan", n: 2, f: "" }, { id: "c", p: "charola", n: 1, f: "Mixto" }, { id: "r", p: "pri", n: 3, f: "" }] } as Pedido
+    const c = calcula([o], {}, RECETA)
+    expect([c.hechos, c.porHacer, c.sushisPorEntregar]).toEqual([2, 4, 4])
+    expect(cargaPorHora([o])).toEqual([{ hora: "7 pm", n: 4 }])
+    const e = calcula([{ ...o, st: "e" }, { ...o, st: "c" }], {}, RECETA)
+    expect([e.hechos, e.porHacer]).toEqual([6, 0])
+  })
 })

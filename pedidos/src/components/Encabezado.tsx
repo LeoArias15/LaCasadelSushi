@@ -8,7 +8,7 @@ import { diaLargo, mueveDia, pesosEnteros } from "@/lib/negocio"
 
 interface Props {
   dia: string; irA: (d: string) => void; nuevo: () => void; listo: boolean; compartir?: () => void
-  porEntregar: number; entregados: number; venta: number; porCobrar: number
+  porEntregar: number; entregados: number; venta: number; porCobrar: number; hechos: number; sushis: number
 }
 const enNegro = "border-white/35 bg-transparent text-white shadow-none hover:bg-white/15 hover:text-white dark:border-white/35 dark:bg-transparent"
 
@@ -48,6 +48,12 @@ export function Encabezado({ dia, irA, nuevo, listo, compartir, ...n }: Props) {
           </div>
         ))}
       </dl>
+      {n.sushis > 0 && (
+        <div className="mx-auto max-w-[1240px] px-4 pb-4 md:px-9">
+          <p className="flex items-baseline gap-2"><NumberTicker value={n.hechos} className="font-brocha text-4xl leading-none text-aguacate" /> <span className="font-bold">{n.hechos === 1 ? "sushi hecho" : "sushis hechos"} de {n.sushis}</span><span className="ml-auto text-sm opacity-85">{n.hechos < n.sushis ? `${n.sushis - n.hechos === 1 ? "falta" : "faltan"} ${n.sushis - n.hechos}` : "ya están todos"}</span></p>
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/15" aria-hidden="true"><motion.div className="h-full origin-left rounded-full bg-aguacate" initial={false} animate={{ scaleX: n.hechos / n.sushis }} transition={{ type: "spring", stiffness: 120, damping: 20 }} /></div>
+        </div>
+      )}
     </header>
   )
 }

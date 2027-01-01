@@ -181,12 +181,12 @@ function pinta(forzar = false) {
   if (!pedidos) return
   dia = diaInicial(pedidos, new Date(ahora()))
   const hoy = pedidos.filter((o) => o.dia === dia && o.st !== "c"), pen = hoy.filter((o) => o.st === "p").sort(porHora)
-  const cuadros = pen.map(cuadro), firma = JSON.stringify(cuadros) + dia
+  const c = calcula(hoy, {}, RECETA), cuadros = pen.map(cuadro), firma = JSON.stringify(cuadros) + dia + [c.hechos, c.porHacer]
   if (!forzar && firma === antes) return
   antes = firma
-  const c = calcula(hoy, {}, RECETA), gua = pen.reduce((s, o) => s + guarniciones(o).filter((g) => !g.hecho).length, 0)
+  const gua = pen.reduce((s, o) => s + guarniciones(o).filter((g) => !g.hecho).length, 0)
   const n = (v: number | string, t: string, k = "") => `<div class="${k}"><b>${v}</b><span>${esc(t)}</span></div>`
-  $("cuentas").innerHTML = n(pen.length, pen.length === 1 ? "pedido" : "pedidos", "pri") + n(c.porHacer, "sushis por hacer", "pri")
+  $("cuentas").innerHTML = n(pen.length, pen.length === 1 ? "pedido" : "pedidos", "pri") + n(c.hechos, `de ${c.hechos + c.porHacer} sushis hechos`, "gua") + n(c.porHacer, "por hacer", "pri")
     + (Object.keys(TIPOS) as Tipo[]).filter((t) => c.falta[t]).map((t) => n(medios(c.falta[t]!), TIPOS[t])).join("")
     + MENU.filter((p) => c.otros[p.nombre]).map((p) => n(c.otros[p.nombre], p.nombre)).join("") + (gua ? n(gua, gua === 1 ? "guarnición" : "guarniciones", "gua") : "")
   if (pen.length) dibuja(cuadros)

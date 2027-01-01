@@ -90,7 +90,7 @@ export function App() {
 
   return (
     <div className="pb-28">
-      <Encabezado dia={dia} irA={irA} nuevo={nuevo} listo={listo} compartir={sb ? compartir : undefined} porEntregar={vivos.filter((o) => o.st === "p").length} entregados={vivos.filter((o) => o.st === "e").length} venta={suma(vivos)} porCobrar={suma(vivos.filter((o) => !o.pago))} />
+      <Encabezado dia={dia} irA={irA} nuevo={nuevo} listo={listo} compartir={sb ? compartir : undefined} porEntregar={vivos.filter((o) => o.st === "p").length} entregados={vivos.filter((o) => o.st === "e").length} venta={suma(vivos)} porCobrar={suma(vivos.filter((o) => !o.pago))} hechos={c.hechos} sushis={c.hechos + c.porHacer} />
       {falla && <div role="alert" className="flex flex-wrap items-center gap-3 bg-rosa px-4 py-2.5 md:px-9">{listo ? "Sin conexión: lo que ves puede estar atrasado." : "No se pudieron cargar los pedidos."}<Button size="sm" variant="outline" onClick={() => void leer()}>Intentar otra vez</Button></div>}
       <main className="mx-auto max-w-[1240px] px-4 py-6 md:px-9">
         {vista === "precios" ? <Precios ajustes={ajustes} cambiar={ajustar} listo={listo} /> : vista === "corte" ? <Corte dia={dia} pedidos={delDia} ajustes={ajustes} /> : (

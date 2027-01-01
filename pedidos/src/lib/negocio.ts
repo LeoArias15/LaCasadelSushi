@@ -72,6 +72,8 @@ export const llevaFruta = (p?: Producto) => !!p?.rollos?.some((r) => r.some(([t]
 export const precioDe = (id: string, a: Ajustes) => a.precios[id] ?? POR_ID[id]?.precio ?? 0
 
 export const llevaProteina = (p?: Producto) => !!p?.rollos || p?.id === "gohan"
+/** Lo que se cuenta como un sushi hecho o por hacer: cada rollo y cada bola. La salsa solo cuenta rollos. */
+const esSushi = (x: Pieza) => !!x.rollo || x.producto.id === "gohan"
 const plano = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 const APODOS: Record<Tipo, RegExp> = { C: /california/, E: /empanizad/, P: /philadelphia|filadelfia/, F: /fruta/, M: /rollo de camaron/ }
 const nombradas = (nota: string) => PROTS.filter((k) => plano(nota).split("sin " + k).join("").includes(k))
@@ -219,6 +221,7 @@ export function calcula(pedidos: Pedido[], ex: Existencias, receta: Receta) {
   for (const o of pedidos) {
     const vivo = o.st !== "c"
     for (const x of piezas(o)) {
+      if (vivo && esSushi(x)) { if (x.hecho) c.hechos++; else c.porHacer++ }
       if (!x.rollo) {
         if (vivo) c.otrosTotal[x.producto.nombre] = (c.otrosTotal[x.producto.nombre] ?? 0) + x.cantidad
         if (vivo && !x.hecho) c.otros[x.producto.nombre] = (c.otros[x.producto.nombre] ?? 0) + x.cantidad
@@ -230,8 +233,6 @@ export function calcula(pedidos: Pedido[], ex: Existencias, receta: Receta) {
       if (!vivo) continue
       if (o.st === "e") c.sushisEntregados++
       else c.sushisPorEntregar++
-      if (x.hecho) c.hechos++
-      else c.porHacer++
       for (const [t, n] of x.rollo) {
         c.total[t] = (c.total[t] ?? 0) + n
         if (x.hecho) continue
@@ -278,7 +279,7 @@ export function avisoHora(o: Pedido, ahora: number) {
 export function cargaPorHora(pedidos: Pedido[]) {
   const m = new Map<number, number>()
   for (const o of pedidos) if (o.st === "p") {
-    const n = piezas(o).filter((x) => x.rollo && !x.hecho).length, h = Math.floor(minutos(o.hora) / 60)
+    const n = piezas(o).filter((x) => esSushi(x) && !x.hecho).length, h = Math.floor(minutos(o.hora) / 60)
     if (n) m.set(h, (m.get(h) ?? 0) + n)
   }
   return [...m].sort((a, b) => (a[0] === b[0] ? 0 : a[0] - b[0])).map(([h, n]) => ({ hora: h === Infinity ? "Sin hora" : `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`, n }))

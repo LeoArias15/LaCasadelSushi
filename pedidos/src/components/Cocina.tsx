@@ -131,7 +131,7 @@ export function Cocina({ c, base, guar, cambios, carga, receta, tipo, elegir, co
       <div className="mt-3.5 rounded-2xl bg-muted p-4.5">
         <h3 className="text-lg font-bold">Salsa</h3>
         <p className="mt-1 flex items-center gap-2.5"><NumberTicker value={c.tandas} formato={medios} className="font-brocha text-5xl" /> {c.tandas > 0 && c.tandas <= 1 ? "tanda por hacer" : "tandas por hacer"}</p>
-        <p className="text-sm">Faltan por entregar {c.sushisPorEntregar} sushis; la salsa que tienes alcanza para {Math.floor(c.salsaAlcanza)}.</p>
+        <p className="text-sm">Faltan por entregar {c.sushisPorEntregar} rollos; la salsa que tienes alcanza para {Math.floor(c.salsaAlcanza)}.</p>
         {c.sushisPorEntregar > 0 && (
           <div className="mt-3 h-3.5 overflow-hidden rounded-full bg-background" aria-hidden="true">
             <motion.div className="h-full origin-left rounded-full bg-[#7a3b1d]" initial={false} animate={{ scaleX: Math.min(1, c.salsaAlcanza / c.sushisPorEntregar) }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
